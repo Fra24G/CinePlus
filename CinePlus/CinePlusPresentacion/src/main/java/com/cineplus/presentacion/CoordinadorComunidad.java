@@ -3,10 +3,13 @@ package com.cineplus.presentacion;
 import com.cineplus.dto.NuevaResenaDTO;
 import com.cineplus.dto.PaginaDTO;
 import com.cineplus.dto.PeliculaDTO;
+import com.cineplus.dto.ResenaDTO;
 import com.cineplus.presentacion.formularios.FrmComunidad;
 import com.cineplus.presentacion.formularios.FrmPublicarResena;
 import com.cineplus.presentacion.formularios.FrmResenasPelicula;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Coordinador del modulo de Comunidad y resenas.
@@ -34,15 +37,31 @@ public final class CoordinadorComunidad {
         vista.ocupado(true);
         app.ejecutar(
                 vista,
-                () -> app.fachada().listarResenasRecientes(pagina, TAMANO_COMUNIDAD),
-                resultado -> {
+                () -> {
+                    PaginaDTO<ResenaDTO> resenas =
+                            app.fachada().listarResenasRecientes(pagina, TAMANO_COMUNIDAD);
+                    // Datos completos de cada pelicula (poster, sinopsis...) para las tarjetas
+                    Map<Integer, PeliculaDTO> peliculas = new HashMap<>();
+                    for (ResenaDTO resena : resenas.elementos()) {
+                        if (!peliculas.containsKey(resena.idPelicula())) {
+                            peliculas.put(resena.idPelicula(),
+                                    app.fachada().obtenerPelicula(resena.idPelicula()));
+                        }
+                    }
+                    return new Muro(resenas, peliculas);
+                },
+                muro -> {
                     vista.ocupado(false);
-                    vista.mostrarResenas(resultado);
+                    vista.mostrarResenas(muro.resenas(), muro.peliculas());
                 },
                 error -> {
                     vista.ocupado(false);
                     vista.mostrarError(error);
                 });
+    }
+
+    /** Resenas del muro junto con las peliculas a las que pertenecen. */
+    private record Muro(PaginaDTO<ResenaDTO> resenas, Map<Integer, PeliculaDTO> peliculas) {
     }
 
     /** Cambia a FrmResenasPelicula(pelicula). */
@@ -77,6 +96,32 @@ public final class CoordinadorComunidad {
             return;
         }
         app.cambiar(new FrmPublicarResena(app, pelicula));
+    }
+
+    /**
+     * Boton "Publicar reseña" del muro: pide elegir una pelicula de la cartelera
+     * y abre el formulario.
+     */
+    public void elegirParaPublicar(FrmComunidad vista) {
+        if (app.sesion() == null) {
+            app.login();
+            return;
+        }
+        vista.ocupado(true);
+        app.ejecutar(
+                vista,
+                () -> app.fachada().consultarCarteleraLocal(),
+                peliculas -> {
+                    vista.ocupado(false);
+                    PeliculaDTO elegida = vista.pedirPelicula(peliculas);
+                    if (elegida != null) {
+                        abrirPublicar(elegida);
+                    }
+                },
+                error -> {
+                    vista.ocupado(false);
+                    vista.mostrarError(error);
+                });
     }
 
     /** Publica una nueva resena y muestra confirmacion. */

@@ -12,6 +12,8 @@ import com.cineplus.dto.SalaDTO;
 import com.cineplus.entidades.enums.FormatoFuncion;
 import com.cineplus.entidades.enums.TipoFuncion;
 import com.cineplus.presentacion.CoordinadorAplicacion;
+import com.cineplus.presentacion.EstiloStoryboard;
+import com.cineplus.presentacion.PanelNavegacionAdmin;
 import com.cineplus.presentacion.Tema;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -24,7 +26,14 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.awt.GridLayout;
+import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import javax.swing.JComponent;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
@@ -34,26 +43,30 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
-import javax.swing.table.DefaultTableModel;
 
 /**
- * Pantalla F20: programacion y gestion de funciones de una pelicula (sin campo de exclusividad).
+ * Pantalla F20: programacion y gestion de funciones de una pelicula (sin campo de exclusividad: no existe en el modelo).
  *
  * @author Alec Enrique Navarro Gonzalez
  */
 public class FrmFuncion extends JFrame {
 
-    private static final DateTimeFormatter FORMATO_TABLA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter FORMATO_FECHA =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    private static final DateTimeFormatter LECTURA_FECHA =
+            DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter FORMATO_CAPSULA =
+            DateTimeFormatter.ofPattern("dd/MM  HH:mm");
 
     private final CoordinadorAplicacion app;
     private final PeliculaDTO pelicula;
 
-    private final JLabel lblModoFormulario = new JLabel("Programar Nueva Función");
+    private final JLabel lblModoFormulario = new JLabel("Agregar función:");
+    private final JTextField txtPelicula = new JTextField();
+    private final JTextField txtAforo = new JTextField();
     private final JComboBox<CineDTO> cmbCine = new JComboBox<>();
     private final JComboBox<SalaDTO> cmbSala = new JComboBox<>();
     private final JTextField txtFecha = new JTextField();
@@ -62,14 +75,21 @@ public class FrmFuncion extends JFrame {
     private final JComboBox<FormatoFuncion> cmbFormato = new JComboBox<>(FormatoFuncion.values());
     private final JLabel lblError = new JLabel(" ");
 
-    private final JButton btnLimpiar = new JButton("Nueva / Limpiar");
-    private final JButton btnGuardar = new JButton("GUARDAR FUNCIÓN");
-    private final JButton btnEliminar = new JButton("Eliminar Seleccionada");
+    private final JButton btnLimpiar =
+            EstiloStoryboard.boton("Nueva función", EstiloStoryboard.BOTON_GRIS);
+    private final JButton btnGuardar =
+            EstiloStoryboard.boton("AGREGAR", EstiloStoryboard.BOTON_VERDE);
+    private final JButton btnEliminar =
+            EstiloStoryboard.boton("ELIMINAR", EstiloStoryboard.BOTON_ROJO);
+    private final JButton btnVolver =
+            EstiloStoryboard.boton("VOLVER Y CANCELAR", EstiloStoryboard.BOTON_GRIS);
+    private final JButton btnActualizar =
+            EstiloStoryboard.boton("ACTUALIZAR CARTELERA", EstiloStoryboard.BOTON_ROJO);
 
-    private final DefaultTableModel modeloTabla;
-    private final JTable tablaFunciones;
+    private final JPanel pnlHorarios = new EstiloStoryboard.PanelAjustable();
+    private final List<JButton> botonesHorario = new ArrayList<>();
+    private boolean cargando;
 
-    private List<FuncionDTO> funcionesActuales = List.of();
     private Integer idFuncionEdicion;
     private Integer idSalaPendiente;
     private boolean ignorarCambioCine;
@@ -81,53 +101,47 @@ public class FrmFuncion extends JFrame {
         setTitle("CinePlus · Funciones de " + (pelicula != null ? pelicula.titulo() : "Película"));
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        JPanel raiz = new JPanel(new BorderLayout(0, 16));
+        JPanel raiz = new JPanel(new BorderLayout(0, 10));
         raiz.setBackground(Tema.FONDO);
 
-        // Encabezado
-        JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        JLabel lblTitulo = new JLabel("Funciones · " + (pelicula != null ? pelicula.titulo() : ""));
-        Tema.titulo(lblTitulo);
-        top.add(lblTitulo, BorderLayout.WEST);
+        JPanel superior = new JPanel(new BorderLayout(0, 12));
+        superior.setOpaque(false);
+        JPanel titulos = new JPanel(new GridLayout(0, 1));
+        titulos.setOpaque(false);
+        titulos.add(Tema.logo(40));
+        Tema.titulo(lblModoFormulario);
+        lblModoFormulario.setFont(Tema.fuente(Font.BOLD, 21));
+        titulos.add(lblModoFormulario);
+        superior.add(titulos, BorderLayout.NORTH);
+        superior.add(crearPanelFormulario(), BorderLayout.CENTER);
+        raiz.add(superior, BorderLayout.NORTH);
 
-        JButton btnVolver = new JButton("← Volver al Panel");
-        Tema.botonSecundario(btnVolver);
+        // Horarios programados, agrupados por idioma
+        JPanel marco = new EstiloStoryboard.Redondeado(
+                EstiloStoryboard.PANEL_AZUL, EstiloStoryboard.BORDE, 18);
+        marco.setLayout(new BorderLayout());
+        marco.setBorder(new EmptyBorder(10, 16, 10, 10));
+        pnlHorarios.setLayout(new BoxLayout(pnlHorarios, BoxLayout.Y_AXIS));
+        marco.add(EstiloStoryboard.scroll(pnlHorarios), BorderLayout.CENTER);
+        JPanel margenes = new JPanel(new BorderLayout());
+        margenes.setOpaque(false);
+        margenes.setBorder(new EmptyBorder(0, 60, 0, 60));
+        margenes.add(marco);
+        raiz.add(margenes, BorderLayout.CENTER);
+
+        JPanel inferior = new JPanel(new BorderLayout(0, 10));
+        inferior.setOpaque(false);
+        JPanel salida = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
+        salida.setOpaque(false);
         btnVolver.addActionListener(e -> app.admin().abrirPanel());
-        top.add(btnVolver, BorderLayout.EAST);
-        raiz.add(top, BorderLayout.NORTH);
-
-        // Centro: formulario a la izquierda + tabla de funciones a la derecha
-        JPanel centro = new JPanel(new BorderLayout(20, 0));
-        centro.setOpaque(false);
-        centro.add(crearPanelFormulario(), BorderLayout.WEST);
-        centro.add(crearPanelTabla(), BorderLayout.CENTER);
-        raiz.add(centro, BorderLayout.CENTER);
-
-        // Tabla de funciones
-        String[] columnas = {"ID", "Cine", "Sala", "Fecha y Hora", "Idioma", "Formato", "Aforo"};
-        modeloTabla = new DefaultTableModel(columnas, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-        tablaFunciones = new JTable(modeloTabla);
-        tablaFunciones.setRowHeight(30);
-        tablaFunciones.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tablaFunciones.getTableHeader().setReorderingAllowed(false);
-        tablaFunciones.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                int fila = tablaFunciones.getSelectedRow();
-                if (fila >= 0 && fila < funcionesActuales.size()) {
-                    cargarFuncionEnFormulario(funcionesActuales.get(fila));
-                }
-            }
-        });
-
-        // Reemplazar placeholder de scroll en panel derecho
-        JPanel panelDerecho = (JPanel) centro.getComponent(1);
-        panelDerecho.add(new JScrollPane(tablaFunciones), BorderLayout.CENTER);
+        // Cada cambio ya quedo guardado: el panel se vuelve a cargar con los datos nuevos
+        btnActualizar.addActionListener(e -> app.confirmar(
+                "¡Cartelera actualizada!", app.admin()::abrirPanel));
+        salida.add(btnVolver);
+        salida.add(btnActualizar);
+        inferior.add(salida, BorderLayout.NORTH);
+        inferior.add(new PanelNavegacionAdmin(app), BorderLayout.SOUTH);
+        raiz.add(inferior, BorderLayout.SOUTH);
 
         configurarRenderers();
         limpiarFormulario();
@@ -136,8 +150,7 @@ public class FrmFuncion extends JFrame {
             cargarFuncionEnFormulario(funcionInicial);
         }
 
-        setContentPane(raiz);
-        Tema.preparar(this);
+        EstiloStoryboard.mostrarEn(this, raiz);
 
         SwingUtilities.invokeLater(() -> {
             if (pelicula != null) {
@@ -146,91 +159,75 @@ public class FrmFuncion extends JFrame {
         });
     }
 
+    /** Tres columnas como en el storyboard. */
     private JPanel crearPanelFormulario() {
-        JPanel card = new JPanel();
-        Tema.tarjeta(card);
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setPreferredSize(new Dimension(330, 0));
-
-        lblModoFormulario.setForeground(Tema.TEXTO);
-        lblModoFormulario.setFont(new Font("Segoe UI", Font.BOLD, 17));
-        lblModoFormulario.setAlignmentX(LEFT_ALIGNMENT);
-        card.add(lblModoFormulario);
-        card.add(Box.createVerticalStrut(14));
-
-        Tema.campo(txtFecha, "YYYY-MM-DD");
-        Tema.campo(txtHora, "HH:mm (ej. 18:30)");
+        txtPelicula.setText(pelicula != null ? pelicula.titulo() : "");
+        txtPelicula.setEditable(false);
+        txtAforo.setEditable(false);
 
         cmbCine.addActionListener(e -> {
             if (!ignorarCambioCine && cmbCine.getSelectedItem() instanceof CineDTO cine) {
+                // Se vacian las salas para no guardar una del cine anterior
+                cmbSala.removeAllItems();
                 app.admin().cargarSalas(this, cine.idCine());
             }
         });
+        cmbSala.addActionListener(e -> txtAforo.setText(
+                cmbSala.getSelectedItem() instanceof SalaDTO sala
+                        ? sala.capacidadTotal() + " lugares" : ""));
 
-        agregarCampo(card, "Cine *", cmbCine);
-        agregarCampo(card, "Sala *", cmbSala);
-        agregarCampo(card, "Fecha (YYYY-MM-DD) *", txtFecha);
-        agregarCampo(card, "Hora (HH:mm) *", txtHora);
-        agregarCampo(card, "Idioma *", cmbTipo);
-        agregarCampo(card, "Formato *", cmbFormato);
-
-        lblError.setForeground(Tema.ERROR);
-        lblError.setAlignmentX(LEFT_ALIGNMENT);
-        card.add(lblError);
-        card.add(Box.createVerticalStrut(12));
-
-        JPanel botones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        botones.setOpaque(false);
-        botones.setAlignmentX(LEFT_ALIGNMENT);
-        botones.setMaximumSize(new Dimension(310, 42));
-
-        Tema.botonSecundario(btnLimpiar);
-        Tema.botonPrimario(btnGuardar);
-        btnLimpiar.addActionListener(e -> {
-            tablaFunciones.clearSelection();
-            limpiarFormulario();
-        });
         btnGuardar.addActionListener(e -> guardar());
-
-        botones.add(btnLimpiar);
-        botones.add(btnGuardar);
-        card.add(botones);
-
-        return card;
-    }
-
-    private JPanel crearPanelTabla() {
-        JPanel derecho = new JPanel(new BorderLayout(0, 10));
-        derecho.setOpaque(false);
-
-        JLabel lblSubtitulo = new JLabel("Funciones Programadas");
-        lblSubtitulo.setForeground(Tema.TEXTO);
-        lblSubtitulo.setFont(new Font("Segoe UI", Font.BOLD, 17));
-        derecho.add(lblSubtitulo, BorderLayout.NORTH);
-
-        JPanel pieTabla = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        pieTabla.setOpaque(false);
-        Tema.botonSecundario(btnEliminar);
         btnEliminar.addActionListener(e -> app.admin().eliminarFuncion(this, idFuncionEdicion));
-        pieTabla.add(btnEliminar);
-        derecho.add(pieTabla, BorderLayout.SOUTH);
 
-        return derecho;
+        JPanel acciones = new JPanel(new GridLayout(1, 2, 10, 0));
+        acciones.setOpaque(false);
+        acciones.add(btnGuardar);
+        acciones.add(btnEliminar);
+
+        JPanel rejilla = new JPanel(new GridLayout(3, 3, 36, 6));
+        rejilla.setOpaque(false);
+        rejilla.add(campo("PELÍCULA", txtPelicula));
+        rejilla.add(campo("DÍA (dd/mm/aaaa)", txtFecha));
+        rejilla.add(campo("TIPO", cmbTipo));
+        rejilla.add(campo("SALA", cmbSala));
+        rejilla.add(campo("HORA (HH:mm)", txtHora));
+        rejilla.add(campo("FORMATO", cmbFormato));
+        rejilla.add(campo("CINE", cmbCine));
+        rejilla.add(campo("AFORO", txtAforo));
+        rejilla.add(campo(" ", acciones));
+
+        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        panel.setOpaque(false);
+        panel.setBorder(new EmptyBorder(0, 26, 0, 26));
+        panel.add(rejilla, BorderLayout.CENTER);
+        JPanel avisos = new JPanel(new BorderLayout());
+        avisos.setOpaque(false);
+        lblError.setForeground(Tema.ERROR);
+        avisos.add(lblError, BorderLayout.CENTER);
+        btnLimpiar.addActionListener(e -> limpiarFormulario());
+        btnLimpiar.setBorder(new EmptyBorder(3, 12, 3, 12));
+        avisos.add(btnLimpiar, BorderLayout.EAST);
+        panel.add(avisos, BorderLayout.SOUTH);
+        return panel;
     }
 
-    private void agregarCampo(JPanel contenedor, String etiqueta, Component campo) {
-        JLabel lbl = new JLabel(etiqueta);
-        lbl.setForeground(Tema.MUTED);
-        lbl.setAlignmentX(LEFT_ALIGNMENT);
-        contenedor.add(lbl);
-        contenedor.add(Box.createVerticalStrut(4));
-
-        campo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        if (campo instanceof javax.swing.JComponent jc) {
-            jc.setAlignmentX(LEFT_ALIGNMENT);
+    private JPanel campo(String texto, JComponent control) {
+        JPanel campo = new JPanel(new BorderLayout(0, 2));
+        campo.setOpaque(false);
+        campo.add(EstiloStoryboard.etiqueta(texto, Font.BOLD, 12, Tema.TEXTO_SUAVE),
+                BorderLayout.NORTH);
+        if (control instanceof JPanel) {
+            campo.add(control, BorderLayout.CENTER);
+        } else {
+            if (control instanceof JTextField entrada) {
+                entrada.setCaretColor(Tema.TEXTO);
+                entrada.setColumns(10);
+            }
+            JPanel capsula = EstiloStoryboard.capsula(control, EstiloStoryboard.CAMPO_VINO);
+            capsula.setPreferredSize(new Dimension(200, 32));
+            campo.add(capsula, BorderLayout.CENTER);
         }
-        contenedor.add(campo);
-        contenedor.add(Box.createVerticalStrut(10));
+        return campo;
     }
 
     private void configurarRenderers() {
@@ -251,7 +248,7 @@ public class FrmFuncion extends JFrame {
                     int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof SalaDTO s) {
-                    setText("Sala " + s.numeroSala() + " (" + s.tipoSala() + " · Aforo: " + s.capacidadTotal() + ")");
+                    setText("Sala " + s.numeroSala() + " · " + s.tipoSala());
                 }
                 return this;
             }
@@ -283,11 +280,13 @@ public class FrmFuncion extends JFrame {
     private void cargarFuncionEnFormulario(FuncionDTO f) {
         this.idFuncionEdicion = f.idFuncion();
         this.idSalaPendiente = f.idSala();
-        lblModoFormulario.setText("Editando Función #" + f.idFuncion());
+        lblModoFormulario.setText("Editar función:");
+        btnGuardar.setText("GUARDAR");
+        btnEliminar.setEnabled(true);
 
         if (f.fechaHora() != null) {
-            txtFecha.setText(f.fechaHora().toLocalDate().toString());
-            txtHora.setText(f.fechaHora().toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
+            txtFecha.setText(f.fechaHora().toLocalDate().format(FORMATO_FECHA));
+            txtHora.setText(f.fechaHora().toLocalTime().format(FORMATO_HORA));
         }
         for (TipoFuncion t : TipoFuncion.values()) {
             if (t.name().equalsIgnoreCase(f.tipo()) || t.getEtiqueta().equalsIgnoreCase(f.tipo())) {
@@ -303,7 +302,8 @@ public class FrmFuncion extends JFrame {
         }
         for (int i = 0; i < cmbCine.getItemCount(); i++) {
             CineDTO c = cmbCine.getItemAt(i);
-            if (c.nombre().equalsIgnoreCase(f.cine())) {
+            // FuncionDTO.cine viene como "Ciudad - Nombre"
+            if ((c.ciudad() + " - " + c.nombre()).equalsIgnoreCase(f.cine())) {
                 cmbCine.setSelectedIndex(i);
                 break;
             }
@@ -327,16 +327,19 @@ public class FrmFuncion extends JFrame {
 
         LocalDate fecha;
         try {
-            fecha = LocalDate.parse(txtFecha.getText().trim());
+            String texto = txtFecha.getText().trim();
+            fecha = texto.contains("/")
+                    ? LocalDate.parse(texto, LECTURA_FECHA) : LocalDate.parse(texto);
         } catch (DateTimeParseException e) {
             Tema.marcarError(txtFecha, true);
-            mostrarError("Fecha inválida. Usa el formato YYYY-MM-DD.");
+            mostrarError("Fecha inválida. Usa el formato dd/mm/aaaa.");
             return;
         }
 
         LocalTime hora;
         try {
-            hora = LocalTime.parse(txtHora.getText().trim(), DateTimeFormatter.ofPattern("HH:mm"));
+            // Acepta 18:30 o 18:30:00
+            hora = LocalTime.parse(txtHora.getText().trim());
         } catch (DateTimeParseException e) {
             Tema.marcarError(txtHora, true);
             mostrarError("Hora inválida. Usa el formato HH:mm (ej. 18:30).");
@@ -362,9 +365,15 @@ public class FrmFuncion extends JFrame {
     }
 
     public void ocupado(boolean cargando) {
+        this.cargando = cargando;
         btnGuardar.setEnabled(!cargando);
-        btnEliminar.setEnabled(!cargando);
+        btnEliminar.setEnabled(!cargando && idFuncionEdicion != null);
         btnLimpiar.setEnabled(!cargando);
+        btnVolver.setEnabled(!cargando);
+        btnActualizar.setEnabled(!cargando);
+        for (JButton horario : botonesHorario) {
+            horario.setEnabled(!cargando);
+        }
         setCursor(cargando ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : Cursor.getDefaultCursor());
     }
 
@@ -386,39 +395,85 @@ public class FrmFuncion extends JFrame {
     }
 
     public void mostrarSalas(List<SalaDTO> salas) {
+        // Ignora una respuesta atrasada de otro cine
+        if (salas != null && !salas.isEmpty()
+                && cmbCine.getSelectedItem() instanceof CineDTO cine
+                && !cine.idCine().equals(salas.get(0).idCine())) {
+            return;
+        }
         cmbSala.removeAllItems();
         if (salas != null) {
             for (SalaDTO s : salas) {
                 cmbSala.addItem(s);
+            }
+            for (SalaDTO s : salas) {
                 if (idSalaPendiente != null && idSalaPendiente.equals(s.idSala())) {
                     cmbSala.setSelectedItem(s);
+                    idSalaPendiente = null;
                 }
             }
         }
-        idSalaPendiente = null;
     }
 
     public void mostrarFunciones(List<FuncionDTO> funciones) {
-        this.funcionesActuales = funciones != null ? funciones : List.of();
-        modeloTabla.setRowCount(0);
-        for (FuncionDTO f : funcionesActuales) {
-            modeloTabla.addRow(new Object[]{
-                f.idFuncion(),
-                f.cine(),
-                "Sala " + f.numeroSala(),
-                f.fechaHora() != null ? f.fechaHora().format(FORMATO_TABLA) : "",
-                f.tipo(),
-                f.formato(),
-                f.aforo()
-            });
+        List<FuncionDTO> ordenadas = (funciones != null ? funciones : List.<FuncionDTO>of())
+                .stream()
+                .sorted(Comparator.comparing(FuncionDTO::fechaHora,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        pnlHorarios.removeAll();
+        botonesHorario.clear();
+        if (ordenadas.isEmpty()) {
+            JLabel vacio = EstiloStoryboard.etiqueta(
+                    "Esta película todavía no tiene funciones.", Font.PLAIN, 14, Tema.MUTED);
+            vacio.setAlignmentX(Component.CENTER_ALIGNMENT);
+            pnlHorarios.add(vacio);
         }
+        ordenadas.stream().map(FuncionDTO::tipo).distinct().sorted().forEach(tipo -> {
+            JLabel titulo = EstiloStoryboard.etiqueta(
+                    tipo.toUpperCase(), Font.BOLD, 17, Tema.TEXTO);
+            titulo.setAlignmentX(Component.CENTER_ALIGNMENT);
+            pnlHorarios.add(titulo);
+            pnlHorarios.add(Box.createVerticalStrut(8));
+
+            JPanel rejilla = new JPanel(new GridLayout(0, 5, 12, 8));
+            rejilla.setOpaque(false);
+            ordenadas.stream()
+                    .filter(f -> f.tipo().equals(tipo))
+                    .forEach(f -> rejilla.add(crearHorario(f)));
+            rejilla.setAlignmentX(Component.CENTER_ALIGNMENT);
+            pnlHorarios.add(rejilla);
+            pnlHorarios.add(Box.createVerticalStrut(14));
+        });
+        pnlHorarios.revalidate();
+        pnlHorarios.repaint();
+    }
+
+    /** Capsula "28/11 10:30" con lapiz; al hacer clic se edita esa funcion. */
+    private JButton crearHorario(FuncionDTO f) {
+        JButton boton = EstiloStoryboard.boton(
+                f.fechaHora() == null ? "Sin hora" : f.fechaHora().format(FORMATO_CAPSULA),
+                EstiloStoryboard.CAMPO_VINO);
+        boton.setBorder(new EmptyBorder(6, 4, 6, 4));
+        boton.setFont(Tema.fuente(Font.BOLD, 13));
+        boton.setIcon(Tema.iconoLapiz(13, Tema.TEXTO));
+        boton.setHorizontalTextPosition(SwingConstants.LEFT);
+        boton.setIconTextGap(8);
+        boton.setToolTipText(f.cine() + " · Sala " + f.numeroSala() + " · " + f.formato()
+                + " · " + f.aforo() + " lugares");
+        boton.setEnabled(!cargando);
+        boton.addActionListener(e -> cargarFuncionEnFormulario(f));
+        botonesHorario.add(boton);
+        return boton;
     }
 
     public void limpiarFormulario() {
         this.idFuncionEdicion = null;
         this.idSalaPendiente = null;
-        lblModoFormulario.setText("Programar Nueva Función");
-        txtFecha.setText(LocalDate.now().plusDays(1).toString());
+        lblModoFormulario.setText("Agregar función:");
+        btnGuardar.setText("AGREGAR");
+        btnEliminar.setEnabled(false);
+        txtFecha.setText(LocalDate.now().plusDays(1).format(FORMATO_FECHA));
         txtHora.setText("18:30");
         if (cmbTipo.getItemCount() > 0) cmbTipo.setSelectedIndex(0);
         if (cmbFormato.getItemCount() > 0) cmbFormato.setSelectedIndex(0);

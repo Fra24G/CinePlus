@@ -159,6 +159,11 @@ public class FachadaNegocio {
         return peliculaBO.buscarPorIdExterno(idExterno);
     }
 
+    /** Datos completos de una pelicula del catalogo local. */
+    public PeliculaDTO obtenerPelicula(Integer idPelicula) throws Exception {
+        return peliculaBO.obtener(idPelicula);
+    }
+
     /** Busqueda en TMDB (para "Anadir a cartelera"). */
     public List<PeliculaDTO> buscarPeliculas(String texto) throws Exception {
         return cartelera.buscar(texto);
