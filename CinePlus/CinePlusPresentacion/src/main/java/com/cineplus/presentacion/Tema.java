@@ -252,18 +252,6 @@ public final class Tema {
         }
     }
 
-    /** Boton cuadrado redondeado del encabezado (campana y "..."). */
-    public static JButton botonIcono(String texto, Icon icono, String ayuda) {
-        JButton boton = new JButton(texto, icono);
-        boton.setToolTipText(ayuda);
-        boton.getAccessibleContext().setAccessibleName(ayuda);
-        boton.setFont(fuente(Font.BOLD, 15));
-        boton.setMargin(new Insets(0, 0, 0, 0));
-        botonFigma(boton, BOTON_ICONO, 14);
-        boton.setForeground(new Color(0xd7cfd4));
-        return boton;
-    }
-
     // ---------- Textos ----------
 
     /** Titulo de pantalla ("Historial de Compras", "Tu Resena:"). */
@@ -373,27 +361,6 @@ public final class Tema {
     }
 
     // ---------- Iconos dibujados (no dependen de fuentes con emoji) ----------
-
-    /** Campana de notificaciones. */
-    public static Icon iconoCampana(int tamano, Color color) {
-        return new IconoDibujado(tamano, color) {
-            @Override
-            void dibujar(Graphics2D g, float s) {
-                Path2D campana = new Path2D.Float();
-                campana.moveTo(s * 0.50, s * 0.12);
-                campana.curveTo(s * 0.28, s * 0.12, s * 0.24, s * 0.32, s * 0.24, s * 0.48);
-                campana.lineTo(s * 0.24, s * 0.64);
-                campana.lineTo(s * 0.14, s * 0.76);
-                campana.lineTo(s * 0.86, s * 0.76);
-                campana.lineTo(s * 0.76, s * 0.64);
-                campana.lineTo(s * 0.76, s * 0.48);
-                campana.curveTo(s * 0.76, s * 0.32, s * 0.72, s * 0.12, s * 0.50, s * 0.12);
-                campana.closePath();
-                g.fill(campana);
-                g.fill(new Ellipse2D.Float(s * 0.41f, s * 0.78f, s * 0.18f, s * 0.14f));
-            }
-        };
-    }
 
     /** Lapiz de "editar" (avatar y nombre de usuario del perfil). */
     public static Icon iconoLapiz(int tamano, Color color) {

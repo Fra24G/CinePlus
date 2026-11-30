@@ -3,15 +3,12 @@ package com.cineplus.presentacion;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.function.Consumer;
 
-import javax.swing.Box;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -20,14 +17,12 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 /**
- * Encabezado superior del Figma:
+ * Encabezado superior del cliente:
  * <ul>
  *   <li>Con buscador ({@link #PanelEncabezado(Consumer)}): logo {@code CinePLUS} en fuente
- *       monoespaciada a la izquierda, pildora de busqueda al centro y botones {@code 🔔} y
- *       {@code ...} a la derecha.</li>
- *   <li>Sin buscador ({@link #centrado()}): logo {@code CinePLUS} centrado en grande y
- *       botones {@code 🔔} y {@code ...} a la derecha (Membresia, Pago de Membresia y
- *       Confirmacion).</li>
+ *       monoespaciada a la izquierda y pildora de busqueda al centro.</li>
+ *   <li>Sin buscador ({@link #centrado()}): logo {@code CinePLUS} centrado en grande
+ *       (Membresia, Pago de Membresia y Confirmacion).</li>
  * </ul>
  *
  * @author luisf
@@ -53,8 +48,6 @@ public final class PanelEncabezado extends JPanel {
         super(new BorderLayout(20, 0));
         this.alBuscar = alBuscar;
         setOpaque(false);
-
-        JPanel acciones = crearAcciones();
 
         if (mostrarBuscador) {
             JLabel logo = Tema.logo(46);
@@ -89,23 +82,16 @@ public final class PanelEncabezado extends JPanel {
             gbc.insets = new Insets(4, 24, 4, 24);
             contenedorCentral.add(buscador, gbc);
             add(contenedorCentral, BorderLayout.CENTER);
-            add(acciones, BorderLayout.EAST);
         } else {
-            // Espaciador izquierdo del mismo ancho que las acciones para que el logo quede al centro exacto
-            Dimension tamAcciones = acciones.getPreferredSize();
-            add(Box.createRigidArea(tamAcciones), BorderLayout.WEST);
-
             JLabel logo = Tema.logo(52);
             logo.setHorizontalAlignment(SwingConstants.CENTER);
             add(logo, BorderLayout.CENTER);
-            add(acciones, BorderLayout.EAST);
         }
     }
 
     /**
-     * Encabezado con el logo {@code CinePLUS} centrado en grande y los botones de campana y
-     * mas opciones a la derecha (sin barra de busqueda), tal como en Membresia, Pago de Membresia
-     * y Confirmacion del Figma.
+     * Encabezado con el logo {@code CinePLUS} centrado en grande (sin barra de busqueda),
+     * usado en Membresia, Pago de Membresia y Confirmacion.
      */
     public static PanelEncabezado centrado() {
         return new PanelEncabezado(null, false);
@@ -129,23 +115,6 @@ public final class PanelEncabezado extends JPanel {
         campo.setPreferredSize(new Dimension(500, 40));
         campo.setMinimumSize(new Dimension(240, 40));
         campo.getAccessibleContext().setAccessibleName("Buscar");
-    }
-
-    /** Crea el par de botones decorativos (campana y "...") de la esquina superior derecha. */
-    public static JPanel crearAcciones() {
-        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
-        acciones.setOpaque(false);
-
-        JButton btnCampana = Tema.botonIcono(
-                "", Tema.iconoCampana(18, new Color(0xdfb045)), "Notificaciones");
-        btnCampana.setPreferredSize(new Dimension(54, 40));
-
-        JButton btnMas = Tema.botonIcono("...", null, "Más opciones");
-        btnMas.setPreferredSize(new Dimension(40, 40));
-
-        acciones.add(btnCampana);
-        acciones.add(btnMas);
-        return acciones;
     }
 
     /** Devuelve el campo de texto del buscador para conectarlo con PresentadorCartelera. */
