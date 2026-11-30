@@ -5,6 +5,7 @@
 package com.cineplus.presentacion.formularios.admin;
 
 import com.cineplus.dto.PeliculaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.enums.Clasificacion;
 import com.cineplus.presentacion.CoordinadorAplicacion;
 import com.cineplus.presentacion.EstiloStoryboard;
@@ -21,6 +22,8 @@ import java.awt.Insets;
 import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -349,33 +352,35 @@ public class FrmPelicula extends JFrame {
 
     private void guardar() {
         limpiarErrores();
+        List<String> errores = new ArrayList<>();
+
         String titulo = txtTitulo.getText().trim();
         if (titulo.isEmpty()) {
             Tema.marcarError(txtTitulo, true);
-            mostrarError("El título de la película es obligatorio.");
-            return;
-        }
-        int duracion;
-        try {
-            duracion = Integer.parseInt(txtDuracion.getText().trim());
-            if (duracion <= 0) {
-                throw new NumberFormatException();
-            }
-        } catch (NumberFormatException e) {
-            Tema.marcarError(txtDuracion, true);
-            mostrarError("Ingresa una duración válida en minutos (mayor a 0).");
-            return;
+            errores.add("El título de la película es obligatorio.");
         }
 
-        LocalDate estreno;
-        LocalDate inicio;
-        LocalDate fin;
-        try {
-            estreno = parsearFecha(txtFechaEstreno, "fecha de estreno");
-            inicio = parsearFecha(txtInicioCartelera, "inicio en cartelera");
-            fin = parsearFecha(txtFinCartelera, "fin en cartelera");
-        } catch (IllegalArgumentException e) {
-            mostrarError(e.getMessage());
+        Integer duracion = parsearEnteroPositivo(txtDuracion.getText().trim());
+        if (duracion == null) {
+            Tema.marcarError(txtDuracion, true);
+            errores.add("Ingresa una duración válida en minutos (mayor a 0).");
+        }
+
+        ResultadoDTO<LocalDate> estreno = parsearFecha(txtFechaEstreno, "fecha de estreno");
+        if (!estreno.exitoso()) {
+            errores.add(estreno.mensaje());
+        }
+        ResultadoDTO<LocalDate> inicio = parsearFecha(txtInicioCartelera, "inicio en cartelera");
+        if (!inicio.exitoso()) {
+            errores.add(inicio.mensaje());
+        }
+        ResultadoDTO<LocalDate> fin = parsearFecha(txtFinCartelera, "fin en cartelera");
+        if (!fin.exitoso()) {
+            errores.add(fin.mensaje());
+        }
+
+        if (!errores.isEmpty()) {
+            mostrarError(String.join(" • ", errores));
             return;
         }
 
@@ -387,29 +392,38 @@ public class FrmPelicula extends JFrame {
                 txtDirector.getText().trim(),
                 txtGenero.getText().trim(),
                 duracion,
-                estreno,
+                estreno.dato(),
                 clasif != null ? clasif.getEtiqueta() : "B",
                 txtSinopsis.getText().trim(),
                 txtImagen.getText().trim(),
                 chkDisponible.isSelected(),
-                inicio,
-                fin);
+                inicio.dato(),
+                fin.dato());
 
         app.admin().guardarPelicula(this, dto);
     }
 
-    private LocalDate parsearFecha(JTextField campo, String nombreCampo) {
+    private static Integer parsearEnteroPositivo(String texto) {
+        try {
+            int valor = Integer.parseInt(texto);
+            return valor > 0 ? valor : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private ResultadoDTO<LocalDate> parsearFecha(JTextField campo, String nombreCampo) {
         String texto = campo.getText().trim();
         if (texto.isEmpty()) {
-            return null;
+            return ResultadoDTO.ok(null);
         }
         LocalDate fecha = parsearFechaOpcional(texto);
         if (fecha == null) {
             Tema.marcarError(campo, true);
-            throw new IllegalArgumentException(
+            return ResultadoDTO.error(
                     "Formato inválido en " + nombreCampo + " (usa dd/mm/aaaa).");
         }
-        return fecha;
+        return ResultadoDTO.ok(fecha);
     }
 
     /** Acepta dd/mm/aaaa o aaaa-mm-dd; devuelve null si no es una fecha. */

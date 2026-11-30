@@ -3,6 +3,7 @@ package com.cineplus.presentacion.formularios;
 import com.cineplus.dto.DatosPagoDTO;
 import com.cineplus.dto.DatosTarjetaDTO;
 import com.cineplus.dto.PlanDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.SesionDTO;
 import com.cineplus.dto.TipoMetodoPago;
 import com.cineplus.presentacion.CoordinadorAplicacion;
@@ -195,12 +196,12 @@ public class FrmPagoMembresia extends JFrame {
     /** Lee el pago (sin puntos) y pide al coordinador contratar Pro. */
     private void continuar() {
         mostrarError(null);
-        try {
-            DatosPagoDTO datos = leerDatosPago();
-            coordinador.cuenta().contratarPro(this, datos);
-        } catch (Exception e) {
-            mostrarError(e.getMessage());
+        ResultadoDTO<DatosPagoDTO> datos = leerDatosPago();
+        if (!datos.exitoso()) {
+            mostrarError(datos.mensaje());
+            return;
         }
+        coordinador.cuenta().contratarPro(this, datos.dato());
     }
 
     /**
@@ -209,9 +210,9 @@ public class FrmPagoMembresia extends JFrame {
      * el formato lo valida la estrategia de pago.
      * TODO: Reemplazar por panelPago.leerDatos(false) cuando se integre Dev 3
      */
-    private DatosPagoDTO leerDatosPago() throws Exception {
+    private ResultadoDTO<DatosPagoDTO> leerDatosPago() {
         if (metodo != TipoMetodoPago.TARJETA) {
-            return new DatosPagoDTO(metodo, false, null);
+            return ResultadoDTO.ok(new DatosPagoDTO(metodo, false, null));
         }
         boolean faltaTitular = vacio(txtTitular);
         boolean faltaNumero = vacio(txtNumero);
@@ -222,7 +223,7 @@ public class FrmPagoMembresia extends JFrame {
         Tema.marcarError(txtVencimiento, faltaVencimiento);
         Tema.marcarError(pwdCvv, faltaCvv);
         if (faltaTitular || faltaNumero || faltaVencimiento || faltaCvv) {
-            throw new Exception("Completa los datos de la tarjeta.");
+            return ResultadoDTO.error("Completa los datos de la tarjeta.");
         }
         char[] cvv = pwdCvv.getPassword();
         DatosTarjetaDTO tarjeta = new DatosTarjetaDTO(
@@ -231,7 +232,7 @@ public class FrmPagoMembresia extends JFrame {
                 txtVencimiento.getText().strip(),
                 new String(cvv));
         Arrays.fill(cvv, '\0');
-        return new DatosPagoDTO(TipoMetodoPago.TARJETA, false, tarjeta);
+        return ResultadoDTO.ok(new DatosPagoDTO(TipoMetodoPago.TARJETA, false, tarjeta));
     }
 
     private static boolean vacio(JTextField campo) {

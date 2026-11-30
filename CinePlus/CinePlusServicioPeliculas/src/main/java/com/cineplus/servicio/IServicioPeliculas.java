@@ -3,6 +3,7 @@ package com.cineplus.servicio;
 import com.cineplus.dto.CarteleraDTO;
 import com.cineplus.dto.PeliculaDTO;
 import com.cineplus.dto.PeliculaExternaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import java.util.List;
 
 /**
@@ -26,5 +27,5 @@ public interface IServicioPeliculas {
     List<PeliculaDTO> buscar(String texto) throws Exception;
 
     /** Guarda un poster subido por el admin y devuelve la ruta "archivo:..." */
-    String guardarPosterLocal(byte[] imagen, String nombreArchivo) throws Exception;
+    ResultadoDTO<String> guardarPosterLocal(byte[] imagen, String nombreArchivo) throws Exception;
 }

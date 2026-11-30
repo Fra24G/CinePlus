@@ -2,6 +2,7 @@
 package com.cineplus.negocio.bo;
 
 import com.cineplus.dto.CineDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.SalaDTO;
 import com.cineplus.entidades.Cine;
 import com.cineplus.entidades.Sala;
@@ -33,26 +34,26 @@ public class CineBO {
     /**
      * Obtiene las salas que pertenecen a un cine.
      */
-    public List<SalaDTO> listarSalas(Integer idCine) throws Exception {
+    public ResultadoDTO<List<SalaDTO>> listarSalas(Integer idCine) throws Exception {
 
         if (idCine == null || idCine <= 0) {
-            throw new Exception("Selecciona un cine válido.");
+            return ResultadoDTO.error("Selecciona un cine válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
 
             // Verificamos que el cine exista
             if (uow.cineDAO().buscarPorId(idCine).isEmpty()) {
-                throw new Exception("El cine seleccionado no existe.");
+                return ResultadoDTO.error("El cine seleccionado no existe.");
             }
 
             // Consultamos las salas de ese cine
             List<Sala> salas = uow.salaDAO().listarPorCine(idCine);
 
             // Convertimos cada sala en un DTO
-            return salas.stream()
+            return ResultadoDTO.ok(salas.stream()
                     .map(CineBO::aDTO)
-                    .toList();
+                    .toList());
         }
     }
 

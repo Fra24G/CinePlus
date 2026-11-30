@@ -11,7 +11,7 @@ import com.cineplus.entidades.enums.MetodoPago;
 public class PagoBilletera implements IEstrategiaPago {
 
     @Override
-    public ResultadoPago cobrar(double monto, DatosPagoDTO datos) throws Exception {
+    public ResultadoPago cobrar(double monto, DatosPagoDTO datos) {
         return new ResultadoPago(true, MetodoPago.APPLE_GOOGLE_PAY, null, "Pago aprobado");
     }
 

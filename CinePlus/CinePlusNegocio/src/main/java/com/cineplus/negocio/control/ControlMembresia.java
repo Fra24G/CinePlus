@@ -3,6 +3,7 @@ package com.cineplus.negocio.control;
 import com.cineplus.dto.DatosPagoDTO;
 import com.cineplus.dto.MembresiaDTO;
 import com.cineplus.dto.PerfilDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.UsuarioDTO;
 import com.cineplus.negocio.bo.MembresiaBO;
 import com.cineplus.negocio.bo.UsuarioBO;
@@ -28,22 +29,31 @@ public class ControlMembresia {
     /**
      * Contrata CinePLUS Pro para el usuario de la sesion.
      */
-    public MembresiaDTO contratarPro(DatosPagoDTO pago) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        return membresiaBO.contratarPro(actual.idUsuario(), pago);
+    public ResultadoDTO<MembresiaDTO> contratarPro(DatosPagoDTO pago) throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        return membresiaBO.contratarPro(actual.dato().idUsuario(), pago);
     }
 
     /**
      * Lee el usuario fresco (puntos al dia), refresca la sesion y arma el perfil
      * con la membresia activa (o null) y si es Pro.
      */
-    public PerfilDTO obtenerPerfil() throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        UsuarioDTO fresco = usuarioBO.obtener(actual.idUsuario());
-        usuario.refrescar(fresco);
+    public ResultadoDTO<PerfilDTO> obtenerPerfil() throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        ResultadoDTO<UsuarioDTO> fresco = usuarioBO.obtener(actual.dato().idUsuario());
+        if (!fresco.exitoso()) {
+            return ResultadoDTO.error(fresco.mensaje());
+        }
+        usuario.refrescar(fresco.dato());
 
-        Optional<MembresiaDTO> activa = membresiaBO.obtenerActiva(fresco.idUsuario());
+        Optional<MembresiaDTO> activa = membresiaBO.obtenerActiva(fresco.dato().idUsuario());
         boolean pro = activa.map(MembresiaBO::esPlanPro).orElse(false);
-        return new PerfilDTO(fresco, activa.orElse(null), pro);
+        return ResultadoDTO.ok(new PerfilDTO(fresco.dato(), activa.orElse(null), pro));
     }
 }

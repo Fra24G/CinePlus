@@ -1,6 +1,7 @@
 package com.cineplus.negocio.control;
 
 import com.cineplus.dto.CredencialesDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.SesionDTO;
 import com.cineplus.dto.UsuarioDTO;
 import com.cineplus.negocio.bo.UsuarioBO;
@@ -22,9 +23,13 @@ public class ControlUsuario {
         this.usuarioBO = usuarioBO;
     }
 
-    public SesionDTO autenticar(CredencialesDTO datos) throws Exception {
+    public ResultadoDTO<SesionDTO> autenticar(CredencialesDTO datos) throws Exception {
         cerrarSesion();
-        return abrirSesion(usuarioBO.autenticar(datos));
+        ResultadoDTO<UsuarioDTO> resultado = usuarioBO.autenticar(datos);
+        if (!resultado.exitoso()) {
+            return ResultadoDTO.error(resultado.mensaje());
+        }
+        return ResultadoDTO.ok(abrirSesion(resultado.dato()));
     }
 
     public SesionDTO abrirSesion(UsuarioDTO usuario) {
@@ -41,20 +46,25 @@ public class ControlUsuario {
         sesion = null;
     }
 
-    /** Devuelve el usuario de la sesion o lanza una Exception si nadie ha iniciado sesion. */
-    public UsuarioDTO exigirSesion() throws Exception {
+    /** Devuelve el usuario de la sesion o un error si nadie ha iniciado sesion. */
+    public ResultadoDTO<UsuarioDTO> verificarSesion() {
         SesionDTO actual = sesion;
         if (actual == null) {
-            throw new Exception("Inicia sesión para continuar.");
+            return ResultadoDTO.error("Inicia sesión para continuar.");
         }
-        return actual.usuario();
+        return ResultadoDTO.ok(actual.usuario());
     }
 
-    /** Exige que haya sesion y que el usuario sea administrador. */
-    public void exigirAdmin() throws Exception {
-        if (!exigirSesion().esAdmin()) {
-            throw new Exception("Solo un administrador puede hacer esto.");
+    /** Verifica que haya sesion y que el usuario sea administrador. */
+    public ResultadoDTO<Void> verificarAdmin() {
+        ResultadoDTO<UsuarioDTO> actual = verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
         }
+        if (!actual.dato().esAdmin()) {
+            return ResultadoDTO.error("Solo un administrador puede hacer esto.");
+        }
+        return ResultadoDTO.ok();
     }
 
     /** Reemplaza el usuario de la sesion actual (mismo idSesion) con datos nuevos. */

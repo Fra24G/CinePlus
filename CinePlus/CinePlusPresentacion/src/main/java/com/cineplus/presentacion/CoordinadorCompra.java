@@ -39,7 +39,7 @@ public final class CoordinadorCompra {
 
     public void cotizar(FrmPago vista, SolicitudCompraDTO solicitud) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().cotizar(solicitud),
                 cotizacion -> {
@@ -54,7 +54,7 @@ public final class CoordinadorCompra {
 
     public void comprar(FrmPago vista, SolicitudCompraDTO solicitud) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().comprar(solicitud),
                 compra -> {

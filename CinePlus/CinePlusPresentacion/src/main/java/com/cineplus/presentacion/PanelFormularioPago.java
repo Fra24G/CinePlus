@@ -2,6 +2,7 @@ package com.cineplus.presentacion;
 
 import com.cineplus.dto.DatosPagoDTO;
 import com.cineplus.dto.DatosTarjetaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.TipoMetodoPago;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -109,9 +110,9 @@ public class PanelFormularioPago extends JPanel {
     /**
      * arma los datos de pago con el metodo elegido, el formato lo revisa PagoTarjeta
      */
-    public DatosPagoDTO leerDatos(boolean usarPuntos) throws Exception {
+    public ResultadoDTO<DatosPagoDTO> leerDatos(boolean usarPuntos) {
         if (metodo != TipoMetodoPago.TARJETA) {
-            return new DatosPagoDTO(metodo, usarPuntos, null);
+            return ResultadoDTO.ok(new DatosPagoDTO(metodo, usarPuntos, null));
         }
         boolean faltaTitular = txtTitular.getText().isBlank();
         boolean faltaNumero = txtNumero.getText().isBlank();
@@ -122,7 +123,7 @@ public class PanelFormularioPago extends JPanel {
         Tema.marcarError(txtVencimiento, faltaVencimiento);
         Tema.marcarError(txtCvv, faltaCvv);
         if (faltaTitular || faltaNumero || faltaVencimiento || faltaCvv) {
-            throw new Exception("Completa los datos de la tarjeta.");
+            return ResultadoDTO.error("Completa los datos de la tarjeta.");
         }
 
         char[] cvv = txtCvv.getPassword();
@@ -132,7 +133,7 @@ public class PanelFormularioPago extends JPanel {
                 txtVencimiento.getText().strip(),
                 new String(cvv));
         Arrays.fill(cvv, '\0');
-        return new DatosPagoDTO(TipoMetodoPago.TARJETA, usarPuntos, tarjeta);
+        return ResultadoDTO.ok(new DatosPagoDTO(TipoMetodoPago.TARJETA, usarPuntos, tarjeta));
     }
 
     /**

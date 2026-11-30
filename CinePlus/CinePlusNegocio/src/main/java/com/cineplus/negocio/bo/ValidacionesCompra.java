@@ -1,6 +1,7 @@
 package com.cineplus.negocio.bo;
 
 import com.cineplus.dto.SolicitudCompraDTO;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -21,30 +22,34 @@ final class ValidacionesCompra {
     }
 
     /**
-     * datos de pago y 1 a 10 asientos que no se repiten
+     * Valida datos de pago y 1 a 10 asientos en una sola pasada y devuelve la lista de errores.
      */
-    static void solicitud(SolicitudCompraDTO solicitud) throws Exception {
+    static List<String> solicitud(SolicitudCompraDTO solicitud) {
+        List<String> errores = new ArrayList<>();
         if (solicitud == null) {
-            throw new Exception("Faltan los datos de la compra.");
+            errores.add("Faltan los datos de la compra.");
+            return errores;
         }
         if (solicitud.idFuncion() == null) {
-            throw new Exception("Elige una función.");
+            errores.add("Elige una función.");
         }
 
         List<Integer> asientos = solicitud.idsAsientos();
         if (asientos == null || asientos.isEmpty()) {
-            throw new Exception("Elige al menos un asiento.");
-        }
-        if (asientos.size() > MAX_ASIENTOS) {
-            throw new Exception("Puedes comprar máximo " + MAX_ASIENTOS + " asientos por compra.");
-        }
-        if (asientos.stream().anyMatch(Objects::isNull)
-                || new HashSet<>(asientos).size() != asientos.size()) {
-            throw new Exception("No puedes elegir el mismo asiento dos veces.");
+            errores.add("Elige al menos un asiento.");
+        } else {
+            if (asientos.size() > MAX_ASIENTOS) {
+                errores.add("Puedes comprar máximo " + MAX_ASIENTOS + " asientos por compra.");
+            }
+            if (asientos.stream().anyMatch(Objects::isNull)
+                    || new HashSet<>(asientos).size() != asientos.size()) {
+                errores.add("No puedes elegir el mismo asiento dos veces.");
+            }
         }
 
         if (solicitud.pago() == null) {
-            throw new Exception("Elige un método de pago.");
+            errores.add("Elige un método de pago.");
         }
+        return errores;
     }
 }

@@ -3,6 +3,7 @@ package com.cineplus.negocio.bo;
 import com.cineplus.cineplusservicioqr.IGeneradorQR;
 import com.cineplus.dto.BoletoDTO;
 import com.cineplus.dto.PaginaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.Boleto;
 import com.cineplus.persistencia.dao.IBoletoDAO;
 import com.cineplus.persistencia.uow.UnitOfWork;
@@ -27,12 +28,12 @@ public class BoletoBO {
     }
 
     /** Boletos vigentes del usuario, paginados. */
-    public PaginaDTO<BoletoDTO> listarBoletos(Integer idUsuario, int pagina, int tamano) throws Exception {
+    public ResultadoDTO<PaginaDTO<BoletoDTO>> listarBoletos(Integer idUsuario, int pagina, int tamano) throws Exception {
         if (idUsuario == null) {
-            throw new Exception("No se encontró el usuario.");
+            return ResultadoDTO.error("No se encontró el usuario.");
         }
         if (pagina < 0 || tamano < 1 || tamano > TAMANO_MAXIMO_PAGINA) {
-            throw new Exception("La página no es válida.");
+            return ResultadoDTO.error("La página no es válida.");
         }
         try (UnitOfWork uow = new UnitOfWork()) {
             IBoletoDAO dao = uow.boletoDAO();
@@ -43,7 +44,7 @@ public class BoletoBO {
             for (Boleto boleto : boletos) {
                 elementos.add(ConvertidorCompra.boletoADTO(boleto));
             }
-            return new PaginaDTO<>(elementos, pagina, tamano, total);
+            return ResultadoDTO.ok(new PaginaDTO<>(elementos, pagina, tamano, total));
         }
     }
 

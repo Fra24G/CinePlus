@@ -3,6 +3,7 @@ package com.cineplus.negocio.bo;
 
 import com.cineplus.dto.PeliculaDTO;
 import com.cineplus.dto.PeliculaExternaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.Pelicula;
 import com.cineplus.entidades.enums.Clasificacion;
 import com.cineplus.persistencia.uow.UnitOfWork;
@@ -55,19 +56,19 @@ public class PeliculaBO {
     }
 
     /** Busca una pelicula por su id */
-    public PeliculaDTO obtener(Integer idPelicula) throws Exception {
+    public ResultadoDTO<PeliculaDTO> obtener(Integer idPelicula) throws Exception {
         if (idPelicula == null || idPelicula <= 0) {
-            throw new Exception("El id de la película no es válido.");
+            return ResultadoDTO.error("El id de la película no es válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
             Optional<Pelicula> pelicula = uow.peliculaDAO().buscarPorId(idPelicula);
 
             if (pelicula.isEmpty()) {
-                throw new Exception("No se encontró la película.");
+                return ResultadoDTO.error("No se encontró la película.");
             }
 
-            return aDTO(pelicula.get());
+            return ResultadoDTO.ok(aDTO(pelicula.get()));
         }
     }
 
@@ -114,8 +115,11 @@ public class PeliculaBO {
     }
 
     /** Crea o actualiza una pelicula */
-    public PeliculaDTO guardar(PeliculaDTO datos) throws Exception {
-        ValidacionesCatalogo.pelicula(datos);
+    public ResultadoDTO<PeliculaDTO> guardar(PeliculaDTO datos) throws Exception {
+        List<String> errores = ValidacionesCatalogo.pelicula(datos);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
 
         try (UnitOfWork uow = new UnitOfWork()) {
             uow.iniciar();
@@ -129,42 +133,40 @@ public class PeliculaBO {
                 if (externo != null && !externo.isBlank()
                         && uow.peliculaDAO()
                                 .buscarPorIdExterno(externo.trim()).isPresent()) {
-                    throw new Exception("Esa película ya está en el catálogo.");
+                    return ResultadoDTO.error("Esa película ya está en el catálogo.");
                 }
                 pelicula = new Pelicula();
             } else {
-    Optional<Pelicula> encontrada =
-            uow.peliculaDAO().buscarPorId(datos.idPelicula());
+                Optional<Pelicula> encontrada =
+                        uow.peliculaDAO().buscarPorId(datos.idPelicula());
 
-    if (encontrada.isEmpty()) {
-        throw new Exception("No se encontró la película que deseas actualizar.");
-    }
+                if (encontrada.isEmpty()) {
+                    return ResultadoDTO.error("No se encontró la película que deseas actualizar.");
+                }
 
-    pelicula = encontrada.get();
+                pelicula = encontrada.get();
 
-    // Evitar que otra pelicula tenga el mismo id externo
-    String externo = datos.idExterno();
+                // Evitar que otra pelicula tenga el mismo id externo
+                String externo = datos.idExterno();
 
-    if (externo != null && !externo.isBlank()) {
-        Optional<Pelicula> existente =
-                uow.peliculaDAO().buscarPorIdExterno(externo.trim());
+                if (externo != null && !externo.isBlank()) {
+                    Optional<Pelicula> existente =
+                            uow.peliculaDAO().buscarPorIdExterno(externo.trim());
 
-        if (existente.isPresent()
-                && !Objects.equals(
-                        existente.get().getIdPelicula(),
-                        pelicula.getIdPelicula())) {
+                    if (existente.isPresent()
+                            && !Objects.equals(
+                                    existente.get().getIdPelicula(),
+                                    pelicula.getIdPelicula())) {
 
-            throw new Exception(
-                    "Ese ID externo ya pertenece a otra película.");
-        }
-    }
-}
-
-           
+                        return ResultadoDTO.error(
+                                "Ese ID externo ya pertenece a otra película.");
+                    }
+                }
+            }
 
             pelicula.setIdExterno(
-            datos.idExterno() == null || datos.idExterno().isBlank()
-            ? null : datos.idExterno().trim());
+                    datos.idExterno() == null || datos.idExterno().isBlank()
+                    ? null : datos.idExterno().trim());
             pelicula.setTitulo(datos.titulo().trim());
             pelicula.setDirector(datos.director());
             pelicula.setGenero(datos.genero());
@@ -186,16 +188,16 @@ public class PeliculaBO {
 
             uow.commit();
 
-            return aDTO(pelicula);
+            return ResultadoDTO.ok(aDTO(pelicula));
         }
     }
 
     /** Importa una pelicula de TMDB sin duplicarla */
-    public PeliculaDTO importar(String idExterno, boolean enCartelera)
+    public ResultadoDTO<PeliculaDTO> importar(String idExterno, boolean enCartelera)
             throws Exception {
 
         if (idExterno == null || idExterno.trim().isEmpty()) {
-            throw new Exception("El id externo de la película es obligatorio.");
+            return ResultadoDTO.error("El id externo de la película es obligatorio.");
         }
 
         idExterno = idExterno.trim();
@@ -207,7 +209,7 @@ public class PeliculaBO {
             PeliculaDTO pelicula = existente.get();
 
             if (!enCartelera) {
-                return pelicula;
+                return ResultadoDTO.ok(pelicula);
             }
 
             PeliculaDTO actualizada = new PeliculaDTO(
@@ -265,11 +267,11 @@ public class PeliculaBO {
     }
 
     /** Activa o desactiva una pelicula en cartelera */
-    public void cambiarDisponibilidad(Integer idPelicula, boolean disponible)
+    public ResultadoDTO<Void> cambiarDisponibilidad(Integer idPelicula, boolean disponible)
             throws Exception {
 
         if (idPelicula == null || idPelicula <= 0) {
-            throw new Exception("El id de la película no es válido.");
+            return ResultadoDTO.error("El id de la película no es válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -278,7 +280,7 @@ public class PeliculaBO {
             Optional<Pelicula> encontrada = uow.peliculaDAO().buscarPorId(idPelicula);
 
             if (encontrada.isEmpty()) {
-                throw new Exception("No se encontró la película.");
+                return ResultadoDTO.error("No se encontró la película.");
             }
 
             Pelicula pelicula = encontrada.get();
@@ -291,6 +293,7 @@ public class PeliculaBO {
 
             uow.peliculaDAO().actualizar(pelicula);
             uow.commit();
+            return ResultadoDTO.ok();
         }
     }
 

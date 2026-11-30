@@ -2,6 +2,7 @@ package com.cineplus.negocio.bo;
 
 import com.cineplus.dto.CompraDTO;
 import com.cineplus.dto.CotizacionDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.SolicitudCompraDTO;
 import com.cineplus.entidades.Asiento;
 import com.cineplus.entidades.Compra;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * bo de compra, cotización y compra
@@ -30,17 +32,30 @@ public class CompraBO {
     /** 
      * Calcula los montos y los puntos sin guardar nada. 
      */
-    public CotizacionDTO cotizar(Integer idUsuario, SolicitudCompraDTO solicitud, boolean pro) throws Exception {
-        ValidacionesCompra.solicitud(solicitud);
+    public ResultadoDTO<CotizacionDTO> cotizar(Integer idUsuario, SolicitudCompraDTO solicitud, boolean pro) throws Exception {
+        List<String> errores = ValidacionesCompra.solicitud(solicitud);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
 
         try (UnitOfWork uow = new UnitOfWork()) {
-            Usuario usuario = buscarUsuario(uow, idUsuario);
-            Funcion funcion = buscarFuncionVendible(uow, solicitud.idFuncion());
-            List<Asiento> asientos = validarAsientos(uow, funcion, solicitud.idsAsientos());
+            ResultadoDTO<Usuario> usuarioRes = buscarUsuario(uow, idUsuario);
+            if (!usuarioRes.exitoso()) {
+                return ResultadoDTO.error(usuarioRes.mensaje());
+            }
+            ResultadoDTO<Funcion> funcionRes = buscarFuncionVendible(uow, solicitud.idFuncion());
+            if (!funcionRes.exitoso()) {
+                return ResultadoDTO.error(funcionRes.mensaje());
+            }
+            ResultadoDTO<List<Asiento>> asientosRes = validarAsientos(uow, funcionRes.dato(), solicitud.idsAsientos());
+            if (!asientosRes.exitoso()) {
+                return ResultadoDTO.error(asientosRes.mensaje());
+            }
+            Usuario usuario = usuarioRes.dato();
             int puntos = puntosDe(usuario);
 
-            return new CompraBuilder(usuario, funcion)
-                    .conAsientos(asientos)
+            return new CompraBuilder(usuario, funcionRes.dato())
+                    .conAsientos(asientosRes.dato())
                     .conProductos(solicitud.productos())
                     .comoMiembroPro(pro)
                     .usandoPuntos(solicitud.pago().usarPuntos() ? puntos : 0)
@@ -51,99 +66,138 @@ public class CompraBO {
     /** 
      * Valida, cobra y guarda la compra con los boletos y los puntos
      */
-    public CompraDTO comprar(Integer idUsuario, SolicitudCompraDTO solicitud, boolean pro) throws Exception {
-        ValidacionesCompra.solicitud(solicitud);
+    public ResultadoDTO<CompraDTO> comprar(Integer idUsuario, SolicitudCompraDTO solicitud, boolean pro) throws Exception {
+        List<String> errores = ValidacionesCompra.solicitud(solicitud);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
 
         try (UnitOfWork uow = new UnitOfWork()) {
             uow.iniciar();
 
-            Usuario usuario = buscarUsuario(uow, idUsuario);
-            Funcion funcion = buscarFuncionVendible(uow, solicitud.idFuncion());
-            List<Asiento> asientos = validarAsientos(uow, funcion, solicitud.idsAsientos());
-            validarEdad(usuario, funcion);
+            ResultadoDTO<Usuario> usuarioRes = buscarUsuario(uow, idUsuario);
+            if (!usuarioRes.exitoso()) {
+                return ResultadoDTO.error(usuarioRes.mensaje());
+            }
+            ResultadoDTO<Funcion> funcionRes = buscarFuncionVendible(uow, solicitud.idFuncion());
+            if (!funcionRes.exitoso()) {
+                return ResultadoDTO.error(funcionRes.mensaje());
+            }
+            Usuario usuario = usuarioRes.dato();
+            Funcion funcion = funcionRes.dato();
+
+            ResultadoDTO<List<Asiento>> asientosRes = validarAsientos(uow, funcion, solicitud.idsAsientos());
+            if (!asientosRes.exitoso()) {
+                return ResultadoDTO.error(asientosRes.mensaje());
+            }
+            String errorEdad = validarEdad(usuario, funcion);
+            if (errorEdad != null) {
+                return ResultadoDTO.error(errorEdad);
+            }
 
             int puntos = puntosDe(usuario);
             CompraBuilder builder = new CompraBuilder(usuario, funcion)
-                    .conAsientos(asientos)
+                    .conAsientos(asientosRes.dato())
                     .conProductos(solicitud.productos())
                     .comoMiembroPro(pro)
                     .usandoPuntos(solicitud.pago().usarPuntos() ? puntos : 0);
 
-            double monto = builder.montoACobrar();
-            IEstrategiaPago estrategia = FabricaPago.para(solicitud.pago(), monto);
-            ResultadoPago resultado = estrategia.cobrar(monto, solicitud.pago());
+            ResultadoDTO<Double> montoRes = builder.montoACobrar();
+            if (!montoRes.exitoso()) {
+                return ResultadoDTO.error(montoRes.mensaje());
+            }
+            double monto = montoRes.dato();
+
+            ResultadoDTO<IEstrategiaPago> estrategiaRes = FabricaPago.para(solicitud.pago(), monto);
+            if (!estrategiaRes.exitoso()) {
+                return ResultadoDTO.error(estrategiaRes.mensaje());
+            }
+            ResultadoPago resultado = estrategiaRes.dato().cobrar(monto, solicitud.pago());
 
             if (resultado == null || !resultado.aprobado()) {
-                uow.compraDAO().insertar(compraDenegada(builder, usuario, funcion, monto, resultado));
-                uow.commit();
-                throw new Exception(resultado != null && resultado.mensaje() != null
+                if (resultado != null && resultado.ultimosDigitos() != null) {
+                    uow.compraDAO().insertar(compraDenegada(builder, usuario, funcion, monto, resultado));
+                    uow.commit();
+                }
+                return ResultadoDTO.error(resultado != null && resultado.mensaje() != null
                         ? resultado.mensaje()
                         : "El pago no fue aprobado. Comprueba tus datos e inténtalo de nuevo.");
             }
 
-            Compra compra = builder.conPago(resultado).construir();
+            ResultadoDTO<Compra> compraRes = builder.conPago(resultado).construir();
+            if (!compraRes.exitoso()) {
+                return ResultadoDTO.error(compraRes.mensaje());
+            }
+            Compra compra = compraRes.dato();
             uow.compraDAO().insertar(compra);
 
             usuario.setPuntosAcumulados(Math.max(0, puntos - compra.getPuntosUsados() + compra.getPuntosGanados()));
             uow.usuarioDAO().actualizar(usuario);
 
             uow.commit();
-            return ConvertidorCompra.aDTO(compra,
-                    ReglasPrecio.esCancelable(funcion.getFechaHora(), LocalDateTime.now()));
+            return ResultadoDTO.ok(ConvertidorCompra.aDTO(compra,
+                    ReglasPrecio.esCancelable(funcion.getFechaHora(), LocalDateTime.now())));
         }
     }
 
-    private List<Asiento> validarAsientos(UnitOfWork uow, Funcion funcion, List<Integer> ids) throws Exception {
+    private ResultadoDTO<List<Asiento>> validarAsientos(UnitOfWork uow, Funcion funcion, List<Integer> ids) throws Exception {
         List<Asiento> asientos = uow.asientoDAO().buscarPorIds(ids);
         if (asientos.size() != ids.size()) {
-            throw new Exception("Uno de los asientos elegidos ya no existe. Vuelve a elegir tus asientos.");
+            return ResultadoDTO.error("Uno de los asientos elegidos ya no existe. Vuelve a elegir tus asientos.");
         }
 
         Integer idSala = funcion.getSala().getIdSala();
         List<Integer> ocupados = uow.boletoDAO().listarAsientosOcupados(funcion.getIdFuncion());
         for (Asiento asiento : asientos) {
             if (!idSala.equals(asiento.getSala().getIdSala())) {
-                throw new Exception("El asiento " + nombreAsiento(asiento) + " no pertenece a la sala de esta función.");
+                return ResultadoDTO.error("El asiento " + nombreAsiento(asiento) + " no pertenece a la sala de esta función.");
             }
             if (ocupados.contains(asiento.getIdAsiento())) {
-                throw new Exception("El asiento " + nombreAsiento(asiento) + " fue vendido. Selecciona otro.");
+                return ResultadoDTO.error("El asiento " + nombreAsiento(asiento) + " fue vendido. Selecciona otro.");
             }
         }
-        return asientos;
+        return ResultadoDTO.ok(asientos);
     }
 
-    private Usuario buscarUsuario(UnitOfWork uow, Integer idUsuario) throws Exception {
+    private ResultadoDTO<Usuario> buscarUsuario(UnitOfWork uow, Integer idUsuario) throws Exception {
         if (idUsuario == null) {
-            throw new Exception("No se encontró el usuario.");
+            return ResultadoDTO.error("No se encontró el usuario.");
         }
-        return uow.usuarioDAO().buscarPorId(idUsuario)
-                .orElseThrow(() -> new Exception("No se encontró el usuario."));
+        Optional<Usuario> opt = uow.usuarioDAO().buscarPorId(idUsuario);
+        if (opt.isEmpty()) {
+            return ResultadoDTO.error("No se encontró el usuario.");
+        }
+        return ResultadoDTO.ok(opt.get());
     }
 
-    private Funcion buscarFuncionVendible(UnitOfWork uow, Integer idFuncion) throws Exception {
-        Funcion funcion = uow.funcionDAO().buscarPorId(idFuncion)
-                .orElseThrow(() -> new Exception("La función ya no existe."));
+    private ResultadoDTO<Funcion> buscarFuncionVendible(UnitOfWork uow, Integer idFuncion) throws Exception {
+        Optional<Funcion> opt = uow.funcionDAO().buscarPorId(idFuncion);
+        if (opt.isEmpty()) {
+            return ResultadoDTO.error("La función ya no existe.");
+        }
+        Funcion funcion = opt.get();
         if (!funcion.getFechaHora().isAfter(LocalDateTime.now())) {
-            throw new Exception("Esta función ya comenzó. Elige otro horario.");
+            return ResultadoDTO.error("Esta función ya comenzó. Elige otro horario.");
         }
-        return funcion;
+        return ResultadoDTO.ok(funcion);
     }
 
-    private void validarEdad(Usuario usuario, Funcion funcion) throws Exception {
+    private String validarEdad(Usuario usuario, Funcion funcion) {
         Clasificacion clasificacion = funcion.getPelicula().getClasificacion();
         if (clasificacion == null || clasificacion.getEdadMinima() <= 0) {
-            return;
+            return null;
         }
         LocalDate nacimiento = usuario.getFechaNacimiento();
         if (nacimiento == null
                 || Period.between(nacimiento, LocalDate.now()).getYears() < clasificacion.getEdadMinima()) {
-            throw new Exception("Esta película es para mayores de " + clasificacion.getEdadMinima() + " años.");
+            return "Esta película es para mayores de " + clasificacion.getEdadMinima() + " años.";
         }
+        return null;
     }
 
     private Compra compraDenegada(CompraBuilder builder, Usuario usuario, Funcion funcion, double monto,
-            ResultadoPago resultado) throws Exception {
-        CotizacionDTO montos = builder.cotizacion(0);
+            ResultadoPago resultado) {
+        CotizacionDTO montos = builder.cotizacion(0).dato();
 
         Compra compra = new Compra();
         compra.setUsuario(usuario);

@@ -3,6 +3,7 @@ package com.cineplus.presentacion.formularios;
 import com.cineplus.dto.CompraDTO;
 import com.cineplus.dto.FiltroComprasDTO;
 import com.cineplus.dto.PaginaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.presentacion.CoordinadorAplicacion;
 import com.cineplus.presentacion.ModeloTablaCompras;
 import com.cineplus.presentacion.PanelEncabezado;
@@ -264,15 +265,15 @@ public class FrmHistorial extends JFrame {
         return boton;
     }
 
-    /** Lee una fecha "dd/mm/aaaa". Vacio = null. Si no es valida lanza Exception con el mensaje. */
-    private static LocalDate leerFecha(String texto, String campo) throws Exception {
+    /** Lee una fecha "dd/mm/aaaa". Vacio = ok(null). Si no es valida devuelve error con el mensaje. */
+    private static ResultadoDTO<LocalDate> leerFecha(String texto, String campo) {
         if (texto == null || texto.isBlank()) {
-            return null;
+            return ResultadoDTO.ok(null);
         }
         try {
-            return LocalDate.parse(texto.strip(), FECHA_CAPTURA);
+            return ResultadoDTO.ok(LocalDate.parse(texto.strip(), FECHA_CAPTURA));
         } catch (DateTimeParseException e) {
-            throw new Exception("La fecha \"" + campo + "\" debe tener el formato dd/mm/aaaa.");
+            return ResultadoDTO.error("La fecha \"" + campo + "\" debe tener el formato dd/mm/aaaa.");
         }
     }
 
@@ -283,24 +284,20 @@ public class FrmHistorial extends JFrame {
     public FiltroComprasDTO leerFiltro() {
         Tema.marcarError(txtDesde, false);
         Tema.marcarError(txtHasta, false);
-        LocalDate desde;
-        LocalDate hasta;
-        try {
-            desde = leerFecha(txtDesde.getText(), "Desde");
-        } catch (Exception e) {
+        ResultadoDTO<LocalDate> desde = leerFecha(txtDesde.getText(), "Desde");
+        if (!desde.exitoso()) {
             Tema.marcarError(txtDesde, true);
-            mostrarError(e.getMessage());
+            mostrarError(desde.mensaje());
             return null;
         }
-        try {
-            hasta = leerFecha(txtHasta.getText(), "Hasta");
-        } catch (Exception e) {
+        ResultadoDTO<LocalDate> hasta = leerFecha(txtHasta.getText(), "Hasta");
+        if (!hasta.exitoso()) {
             Tema.marcarError(txtHasta, true);
-            mostrarError(e.getMessage());
+            mostrarError(hasta.mensaje());
             return null;
         }
         String estado = cboEstado.getSelectedIndex() <= 0 ? null : (String) cboEstado.getSelectedItem();
-        return new FiltroComprasDTO(null, desde, hasta, estado, paginaActual, FILAS_POR_PAGINA);
+        return new FiltroComprasDTO(null, desde.dato(), hasta.dato(), estado, paginaActual, FILAS_POR_PAGINA);
     }
 
     /** Deshabilita botones y muestra "Cargando…" mientras corre la tarea. */

@@ -5,6 +5,7 @@ import com.cineplus.dto.CotizacionDTO;
 import com.cineplus.dto.DatosPagoDTO;
 import com.cineplus.dto.FuncionDTO;
 import com.cineplus.dto.PeliculaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.SesionDTO;
 import com.cineplus.dto.SolicitudCompraDTO;
 import com.cineplus.presentacion.CoordinadorAplicacion;
@@ -193,25 +194,33 @@ public class FrmPago extends JFrame {
 
     private void continuar() {
         mostrarError(null);
-        try {
-            coordinador.compra().comprar(this, armarSolicitud());
-        } catch (Exception e) {
-            mostrarError(e.getMessage());
+        ResultadoDTO<SolicitudCompraDTO> solicitud = armarSolicitud();
+        if (!solicitud.exitoso()) {
+            mostrarError(solicitud.mensaje());
+            return;
         }
+        coordinador.compra().comprar(this, solicitud.dato());
     }
 
     /**
      * si los puntos cubren todo no se piden datos de tarjeta, el cobro lo hace PagoPuntos
      */
-    private SolicitudCompraDTO armarSolicitud() throws Exception {
+    private ResultadoDTO<SolicitudCompraDTO> armarSolicitud() {
         if (cotizacion == null) {
-            throw new Exception("Espera a que se calcule el total de tu compra.");
+            return ResultadoDTO.error("Espera a que se calcule el total de tu compra.");
         }
         boolean usarPuntos = chkUsarPuntos.isSelected();
-        DatosPagoDTO pago = usarPuntos && cotizacion.montoConPuntos() <= 0
-                ? new DatosPagoDTO(null, true, null)
-                : panelPago.leerDatos(usarPuntos);
-        return new SolicitudCompraDTO(funcion.idFuncion(), idsAsientos(), List.of(), pago);
+        DatosPagoDTO pago;
+        if (usarPuntos && cotizacion.montoConPuntos() <= 0) {
+            pago = new DatosPagoDTO(null, true, null);
+        } else {
+            ResultadoDTO<DatosPagoDTO> resPago = panelPago.leerDatos(usarPuntos);
+            if (!resPago.exitoso()) {
+                return ResultadoDTO.error(resPago.mensaje());
+            }
+            pago = resPago.dato();
+        }
+        return ResultadoDTO.ok(new SolicitudCompraDTO(funcion.idFuncion(), idsAsientos(), List.of(), pago));
     }
 
     private SolicitudCompraDTO solicitudCotizacion() {

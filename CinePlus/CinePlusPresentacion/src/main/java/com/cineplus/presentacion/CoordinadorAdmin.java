@@ -4,6 +4,7 @@ import com.cineplus.dto.CineDTO;
 import com.cineplus.dto.FuncionDTO;
 import com.cineplus.dto.GuardarFuncionDTO;
 import com.cineplus.dto.PeliculaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.SesionDTO;
 import com.cineplus.presentacion.formularios.admin.FrmFuncion;
 import com.cineplus.presentacion.formularios.admin.FrmPanelAdmin;
@@ -39,7 +40,7 @@ public final class CoordinadorAdmin {
     /** Carga las metricas semanales y el catalogo del panel. */
     public void cargarResumen(FrmPanelAdmin vista) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().obtenerResumenAdmin(),
                 resumen -> {
@@ -71,7 +72,7 @@ public final class CoordinadorAdmin {
     /** Importa una pelicula de TMDB y la abre en FrmPelicula para ajustar su periodo. */
     public void importar(FrmPanelAdmin vista, PeliculaDTO externa) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().importarPelicula(externa.idExterno()),
                 importada -> {
@@ -87,10 +88,13 @@ public final class CoordinadorAdmin {
     /** Activa o desactiva la disponibilidad en cartelera de una pelicula y recarga el panel. */
     public void cambiarDisponibilidad(FrmPanelAdmin vista, Integer idPelicula, boolean disponible) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> {
-                    app.fachada().cambiarDisponibilidad(idPelicula, disponible);
+                    ResultadoDTO<Void> cambio = app.fachada().cambiarDisponibilidad(idPelicula, disponible);
+                    if (!cambio.exitoso()) {
+                        return ResultadoDTO.error(cambio.mensaje());
+                    }
                     return app.fachada().obtenerResumenAdmin();
                 },
                 resumen -> {
@@ -116,7 +120,7 @@ public final class CoordinadorAdmin {
     /** Sube una imagen local como poster y coloca la ruta resultante en el formulario. */
     public void subirPoster(FrmPelicula vista, File archivo) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> {
                     byte[] bytes = Files.readAllBytes(archivo.toPath());
@@ -135,7 +139,7 @@ public final class CoordinadorAdmin {
     /** Crea o actualiza una pelicula y muestra pantalla de confirmacion. */
     public void guardarPelicula(FrmPelicula vista, PeliculaDTO datos) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().guardarPelicula(datos),
                 guardada -> app.confirmar("¡Se realizó la operación con éxito!", this::abrirPanel),
@@ -153,11 +157,16 @@ public final class CoordinadorAdmin {
     /** Carga la lista de cines y las funciones actuales de la pelicula. */
     public void cargarDatosFuncion(FrmFuncion vista, Integer idPelicula) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
-                () -> new DatosInicialesFuncion(
-                        app.fachada().listarCines(),
-                        app.fachada().listarFuncionesAdmin(idPelicula)),
+                () -> {
+                    List<CineDTO> cines = app.fachada().listarCines();
+                    ResultadoDTO<List<FuncionDTO>> funciones = app.fachada().listarFuncionesAdmin(idPelicula);
+                    if (!funciones.exitoso()) {
+                        return ResultadoDTO.error(funciones.mensaje());
+                    }
+                    return ResultadoDTO.ok(new DatosInicialesFuncion(cines, funciones.dato()));
+                },
                 datos -> {
                     vista.ocupado(false);
                     vista.mostrarCines(datos.cines());
@@ -175,7 +184,7 @@ public final class CoordinadorAdmin {
             vista.mostrarSalas(List.of());
             return;
         }
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().listarSalas(idCine),
                 vista::mostrarSalas,
@@ -185,10 +194,13 @@ public final class CoordinadorAdmin {
     /** Guarda una funcion nueva o editada y recarga la lista en pantalla. */
     public void guardarFuncion(FrmFuncion vista, GuardarFuncionDTO datos) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> {
-                    app.fachada().guardarFuncion(datos);
+                    ResultadoDTO<FuncionDTO> guardada = app.fachada().guardarFuncion(datos);
+                    if (!guardada.exitoso()) {
+                        return ResultadoDTO.error(guardada.mensaje());
+                    }
                     return app.fachada().listarFuncionesAdmin(datos.idPelicula());
                 },
                 funciones -> {
@@ -218,10 +230,13 @@ public final class CoordinadorAdmin {
             return;
         }
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> {
-                    app.fachada().eliminarFuncion(idFuncion);
+                    ResultadoDTO<Void> eliminada = app.fachada().eliminarFuncion(idFuncion);
+                    if (!eliminada.exitoso()) {
+                        return ResultadoDTO.error(eliminada.mensaje());
+                    }
                     return app.fachada().listarFuncionesAdmin(vista.idPelicula());
                 },
                 funciones -> {

@@ -4,6 +4,7 @@ import com.cineplus.dto.CancelacionDTO;
 import com.cineplus.dto.CompraDTO;
 import com.cineplus.dto.FiltroComprasDTO;
 import com.cineplus.dto.PaginaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.TransaccionDTO;
 import com.cineplus.entidades.Compra;
 import com.cineplus.entidades.Usuario;
@@ -14,6 +15,7 @@ import com.cineplus.persistencia.uow.UnitOfWork;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Objeto de negocio del historial, detalle, cancelacion y transacciones.
@@ -26,9 +28,16 @@ public class HistorialBO {
     private static final String NO_CANCELABLE = "Esta compra ya no se puede cancelar.";
 
     /** Compras del usuario con filtros y paginacion. */
-    public PaginaDTO<CompraDTO> consultarHistorial(Integer idUsuario, FiltroComprasDTO filtro) throws Exception {
-        ValidacionesHistorial.filtro(filtro);
-        EstadoPago estado = estado(filtro.estado());
+    public ResultadoDTO<PaginaDTO<CompraDTO>> consultarHistorial(Integer idUsuario, FiltroComprasDTO filtro) throws Exception {
+        List<String> errores = ValidacionesHistorial.filtro(filtro);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
+        ResultadoDTO<EstadoPago> estadoRes = estado(filtro.estado());
+        if (!estadoRes.exitoso()) {
+            return ResultadoDTO.error(estadoRes.mensaje());
+        }
+        EstadoPago estado = estadoRes.dato();
 
         try (UnitOfWork uow = new UnitOfWork()) {
             ICompraDAO dao = uow.compraDAO();
@@ -42,33 +51,45 @@ public class HistorialBO {
             for (Compra compra : compras) {
                 elementos.add(ConvertidorCompra.aDTO(compra, esCancelable(compra, ahora)));
             }
-            return new PaginaDTO<>(elementos, filtro.pagina(), filtro.tamano(), total);
+            return ResultadoDTO.ok(new PaginaDTO<>(elementos, filtro.pagina(), filtro.tamano(), total));
         }
     }
 
     /** Detalle de una compra del usuario. */
-    public CompraDTO obtener(Integer idUsuario, Integer idCompra) throws Exception {
+    public ResultadoDTO<CompraDTO> obtener(Integer idUsuario, Integer idCompra) throws Exception {
         if (idCompra == null) {
-            throw new Exception(NO_ENCONTRADA);
+            return ResultadoDTO.error(NO_ENCONTRADA);
         }
         try (UnitOfWork uow = new UnitOfWork()) {
-            Compra compra = buscarDelUsuario(uow, idUsuario, idCompra);
-            return ConvertidorCompra.aDTO(compra, esCancelable(compra, LocalDateTime.now()));
+            ResultadoDTO<Compra> encontrada = buscarDelUsuario(uow, idUsuario, idCompra);
+            if (!encontrada.exitoso()) {
+                return ResultadoDTO.error(encontrada.mensaje());
+            }
+            Compra compra = encontrada.dato();
+            return ResultadoDTO.ok(ConvertidorCompra.aDTO(compra, esCancelable(compra, LocalDateTime.now())));
         }
     }
 
     /** Cancela una compra (hasta 2 h antes) y ajusta los puntos. */
-    public CompraDTO cancelar(Integer idUsuario, CancelacionDTO datos) throws Exception {
-        ValidacionesHistorial.cancelacion(datos);
+    public ResultadoDTO<CompraDTO> cancelar(Integer idUsuario, CancelacionDTO datos) throws Exception {
+        List<String> errores = ValidacionesHistorial.cancelacion(datos);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
 
         try (UnitOfWork uow = new UnitOfWork()) {
             uow.iniciar();
             LocalDateTime ahora = LocalDateTime.now();
 
-            Compra compra = buscarDelUsuario(uow, idUsuario, datos.idCompra());
+            ResultadoDTO<Compra> encontrada = buscarDelUsuario(uow, idUsuario, datos.idCompra());
+            if (!encontrada.exitoso()) {
+                uow.rollback();
+                return ResultadoDTO.error(encontrada.mensaje());
+            }
+            Compra compra = encontrada.dato();
             if (!esCancelable(compra, ahora)) {
                 uow.rollback();
-                throw new Exception(NO_CANCELABLE);
+                return ResultadoDTO.error(NO_CANCELABLE);
             }
 
             compra.setEstadoPago(EstadoPago.CANCELADO);
@@ -86,14 +107,21 @@ public class HistorialBO {
             // Los asientos quedan libres solos: las compras canceladas no cuentan como ocupadas
             CompraDTO resultado = ConvertidorCompra.aDTO(cancelada, false);
             uow.commit();
-            return resultado;
+            return ResultadoDTO.ok(resultado);
         }
     }
 
     /** Todas las compras para el admin. */
-    public PaginaDTO<TransaccionDTO> listarTransacciones(FiltroComprasDTO filtro) throws Exception {
-        ValidacionesHistorial.filtro(filtro);
-        EstadoPago estado = estado(filtro.estado());
+    public ResultadoDTO<PaginaDTO<TransaccionDTO>> listarTransacciones(FiltroComprasDTO filtro) throws Exception {
+        List<String> errores = ValidacionesHistorial.filtro(filtro);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
+        ResultadoDTO<EstadoPago> estadoRes = estado(filtro.estado());
+        if (!estadoRes.exitoso()) {
+            return ResultadoDTO.error(estadoRes.mensaje());
+        }
+        EstadoPago estado = estadoRes.dato();
 
         try (UnitOfWork uow = new UnitOfWork()) {
             ICompraDAO dao = uow.compraDAO();
@@ -105,19 +133,22 @@ public class HistorialBO {
             for (Compra compra : compras) {
                 elementos.add(ConvertidorCompra.transaccionADTO(compra));
             }
-            return new PaginaDTO<>(elementos, filtro.pagina(), filtro.tamano(), total);
+            return ResultadoDTO.ok(new PaginaDTO<>(elementos, filtro.pagina(), filtro.tamano(), total));
         }
     }
 
     /** Busca la compra y revisa que sea del usuario; si no, responde como si no existiera. */
-    private Compra buscarDelUsuario(UnitOfWork uow, Integer idUsuario, Integer idCompra) throws Exception {
-        Compra compra = uow.compraDAO().buscarPorId(idCompra)
-                .orElseThrow(() -> new Exception(NO_ENCONTRADA));
+    private ResultadoDTO<Compra> buscarDelUsuario(UnitOfWork uow, Integer idUsuario, Integer idCompra) throws Exception {
+        Optional<Compra> optCompra = uow.compraDAO().buscarPorId(idCompra);
+        if (optCompra.isEmpty()) {
+            return ResultadoDTO.error(NO_ENCONTRADA);
+        }
+        Compra compra = optCompra.get();
         if (idUsuario == null || compra.getUsuario() == null
                 || !idUsuario.equals(compra.getUsuario().getIdUsuario())) {
-            throw new Exception(NO_ENCONTRADA);
+            return ResultadoDTO.error(NO_ENCONTRADA);
         }
-        return compra;
+        return ResultadoDTO.ok(compra);
     }
 
     /** Solo las compras aprobadas y con 2 h o mas antes de la funcion. */
@@ -135,16 +166,16 @@ public class HistorialBO {
      * Convierte el texto del filtro de estado a EstadoPago. Acepta el nombre
      * ("APROBADO") o la etiqueta ("Aprobado"). Vacio o null = sin filtro.
      */
-    private static EstadoPago estado(String texto) throws Exception {
+    private static ResultadoDTO<EstadoPago> estado(String texto) {
         if (texto == null || texto.isBlank()) {
-            return null;
+            return ResultadoDTO.ok(null);
         }
         String buscado = texto.strip();
         for (EstadoPago estado : EstadoPago.values()) {
             if (estado.name().equalsIgnoreCase(buscado) || estado.getEtiqueta().equalsIgnoreCase(buscado)) {
-                return estado;
+                return ResultadoDTO.ok(estado);
             }
         }
-        throw new Exception("El estado de la compra no es válido.");
+        return ResultadoDTO.error("El estado de la compra no es válido.");
     }
 }

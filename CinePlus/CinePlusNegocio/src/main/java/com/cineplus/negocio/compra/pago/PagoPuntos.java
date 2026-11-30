@@ -12,9 +12,9 @@ import com.cineplus.negocio.compra.ReglasPrecio;
 public class PagoPuntos implements IEstrategiaPago {
 
     @Override
-    public ResultadoPago cobrar(double monto, DatosPagoDTO datos) throws Exception {
+    public ResultadoPago cobrar(double monto, DatosPagoDTO datos) {
         if (ReglasPrecio.redondear(monto) > 0) {
-            throw new Exception("Tus puntos no cubren el total.");
+            return new ResultadoPago(false, MetodoPago.PUNTOS, null, "Tus puntos no cubren el total.");
         }
         return new ResultadoPago(true, MetodoPago.PUNTOS, null, "Pago aprobado");
     }

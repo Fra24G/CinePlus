@@ -1,6 +1,7 @@
 package com.cineplus.negocio.compra.pago;
 
 import com.cineplus.dto.DatosPagoDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.negocio.compra.ReglasPrecio;
 
 /**
@@ -13,19 +14,20 @@ public final class FabricaPago {
     private FabricaPago() {
     }
 
-    public static IEstrategiaPago para(DatosPagoDTO datos, double monto) throws Exception {
+    public static ResultadoDTO<IEstrategiaPago> para(DatosPagoDTO datos, double monto) {
         if (datos == null) {
-            throw new Exception("Elige un método de pago.");
+            return ResultadoDTO.error("Elige un método de pago.");
         }
         if (ReglasPrecio.redondear(monto) <= 0) {
-            return new PagoPuntos();
+            return ResultadoDTO.ok(new PagoPuntos());
         }
         if (datos.metodo() == null) {
-            throw new Exception("Elige un método de pago.");
+            return ResultadoDTO.error("Elige un método de pago.");
         }
-        return switch (datos.metodo()) {
+        IEstrategiaPago estrategia = switch (datos.metodo()) {
             case TARJETA -> new PagoTarjeta();
             case APPLE_GOOGLE_PAY -> new PagoBilletera();
         };
+        return ResultadoDTO.ok(estrategia);
     }
 }
