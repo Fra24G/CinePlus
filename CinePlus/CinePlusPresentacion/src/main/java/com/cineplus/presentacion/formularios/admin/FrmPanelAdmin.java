@@ -6,6 +6,7 @@ import com.cineplus.dto.ResumenAdminDTO;
 import com.cineplus.presentacion.CoordinadorAplicacion;
 import com.cineplus.presentacion.EstiloStoryboard;
 import com.cineplus.presentacion.PanelNavegacionAdmin;
+import com.cineplus.presentacion.Seccion;
 import com.cineplus.presentacion.TarjetaPelicula;
 import com.cineplus.presentacion.Tema;
 import java.awt.BorderLayout;
@@ -17,6 +18,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
@@ -142,7 +144,7 @@ public class FrmPanelAdmin extends JFrame {
         SwingUtilities.invokeLater(() -> app.admin().cargarResumen(this));
     }
 
-    /** Logo centrado y boton "..." con la opcion de cerrar sesion. */
+    /** "Volver" a la izquierda, logo centrado y boton "..." a la derecha. */
     private JPanel crearEncabezado() {
         JPanel encabezado = new JPanel(new BorderLayout());
         encabezado.setOpaque(false);
@@ -160,9 +162,23 @@ public class FrmPanelAdmin extends JFrame {
         derecha.setOpaque(false);
         derecha.add(btnMas);
 
+        JButton btnVolver = EstiloStoryboard.boton("Volver", EstiloStoryboard.BOTON_GRIS);
+        btnVolver.setToolTipText("Regresar a mi perfil");
+        btnVolver.addActionListener(e -> app.navegar(Seccion.PERFIL));
+        JPanel izquierda = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 6));
+        izquierda.setOpaque(false);
+        izquierda.add(btnVolver);
+
+        // Mismo ancho a ambos lados para que el logo quede centrado
+        Dimension lado = new Dimension(
+                Math.max(izquierda.getPreferredSize().width, derecha.getPreferredSize().width),
+                derecha.getPreferredSize().height);
+        izquierda.setPreferredSize(lado);
+        derecha.setPreferredSize(lado);
+
         JLabel logo = Tema.logo(46);
         logo.setHorizontalAlignment(SwingConstants.CENTER);
-        encabezado.add(Box.createRigidArea(derecha.getPreferredSize()), BorderLayout.WEST);
+        encabezado.add(izquierda, BorderLayout.WEST);
         encabezado.add(logo, BorderLayout.CENTER);
         encabezado.add(derecha, BorderLayout.EAST);
         return encabezado;
@@ -188,11 +204,19 @@ public class FrmPanelAdmin extends JFrame {
         renderizarCatalogo();
     }
 
+    /** Minusculas y sin acentos, para que "rapidos" encuentre "Rápidos". */
+    private static String normalizar(String texto) {
+        // NFD separa cada letra de su acento y despues se quitan las marcas
+        return Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(ESPANOL);
+    }
+
     private void renderizarCatalogo() {
-        String texto = txtBuscar.getText().trim().toLowerCase(ESPANOL);
+        String texto = normalizar(txtBuscar.getText().trim());
         List<PeliculaAdminDTO> visibles = peliculasCatalogo.stream()
                 .filter(item -> texto.isEmpty()
-                        || descripcion(item.pelicula()).toLowerCase(ESPANOL).contains(texto))
+                        || normalizar(descripcion(item.pelicula())).contains(texto))
                 .toList();
 
         int paginas = Math.max(1, (visibles.size() + POR_PAGINA - 1) / POR_PAGINA);
