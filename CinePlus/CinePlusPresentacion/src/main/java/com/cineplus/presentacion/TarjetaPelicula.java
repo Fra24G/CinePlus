@@ -47,13 +47,11 @@ public final class TarjetaPelicula extends JPanel {
         add(poster);
         add(ficha);
         if (alSeleccionar != null) {
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent evento) {
-                    alSeleccionar.accept(pelicula);
-                }
-            });
+
+    MouseAdapter seleccion = new MouseAdapter() {
+        @Override
+        public void mouseClicked(MouseEvent evento) {
+            alSeleccionar.accept(pelicula);
         }
         cargarPoster(poster, pelicula, coordinador);
     }

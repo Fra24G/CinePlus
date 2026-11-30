@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
 /**
  * Objeto de negocio del catalogo local de peliculas
@@ -132,14 +133,32 @@ public class PeliculaBO {
                 }
                 pelicula = new Pelicula();
             } else {
-                Optional<Pelicula> encontrada = uow.peliculaDAO().buscarPorId(datos.idPelicula());
+    Optional<Pelicula> encontrada =
+            uow.peliculaDAO().buscarPorId(datos.idPelicula());
 
-                if (encontrada.isEmpty()) {
-                    throw new Exception("No se encontró la película que deseas actualizar.");
-                }
+    if (encontrada.isEmpty()) {
+        throw new Exception("No se encontró la película que deseas actualizar.");
+    }
 
-                pelicula = encontrada.get();
-            }
+    pelicula = encontrada.get();
+
+    // Evitar que otra pelicula tenga el mismo id externo
+    String externo = datos.idExterno();
+
+    if (externo != null && !externo.isBlank()) {
+        Optional<Pelicula> existente =
+                uow.peliculaDAO().buscarPorIdExterno(externo.trim());
+
+        if (existente.isPresent()
+                && !Objects.equals(
+                        existente.get().getIdPelicula(),
+                        pelicula.getIdPelicula())) {
+
+            throw new Exception(
+                    "Ese ID externo ya pertenece a otra película.");
+        }
+    }
+}
 
            
 

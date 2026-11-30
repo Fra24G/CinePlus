@@ -131,24 +131,40 @@ public class FuncionBO {
 
                 // Si ya se vendieron boletos, no se permite cambiar
                 // la sala ni la fecha de la funcion
-                long boletosVendidos =
-                        uow.boletoDAO().contarPorFuncion(datos.idFuncion());
+                // Si ya hay boletos vendidos, se protegen los datos de la funcion
+long boletosVendidos =
+        uow.boletoDAO().contarPorFuncion(datos.idFuncion());
 
-                if (boletosVendidos > 0) {
-                    boolean cambioSala = !Objects.equals(
-                            funcion.getSala().getIdSala(),
-                            datos.idSala());
+if (boletosVendidos > 0) {
 
-                    boolean cambioFecha = !Objects.equals(
-                            funcion.getFechaHora(),
-                            datos.fechaHora());
+    boolean cambioPelicula = !Objects.equals(
+            funcion.getPelicula().getIdPelicula(),
+            datos.idPelicula());
 
-                    if (cambioSala || cambioFecha) {
-                        throw new Exception(
-                                "No se puede cambiar la sala ni la fecha: "
-                                + "la función ya tiene boletos vendidos.");
-                    }
-                }
+    boolean cambioSala = !Objects.equals(
+            funcion.getSala().getIdSala(),
+            datos.idSala());
+
+    boolean cambioFecha = !Objects.equals(
+            funcion.getFechaHora(),
+            datos.fechaHora());
+
+    boolean cambioTipo = !Objects.equals(
+            funcion.getTipo(),
+            TipoFuncion.valueOf(datos.tipo()));
+
+    boolean cambioFormato = !Objects.equals(
+            funcion.getFormato(),
+            FormatoFuncion.valueOf(datos.formato()));
+
+    if (cambioPelicula || cambioSala || cambioFecha
+            || cambioTipo || cambioFormato) {
+
+        throw new Exception(
+                "No se pueden modificar los datos de una "
+                + "funcion que ya tiene boletos vendidos");
+    }
+}
             }
 
             // Revisa que no exista otra función en ese horario
