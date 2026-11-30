@@ -11,6 +11,7 @@ import com.cineplus.presentacion.formularios.FrmInicio;
 import com.cineplus.presentacion.formularios.FrmLogin;
 import com.cineplus.presentacion.formularios.FrmPrincipal;
 import com.cineplus.presentacion.formularios.FrmRegistro;
+import com.cineplus.dto.ResultadoDTO;
 
 import java.util.Arrays;
 import java.util.List;
@@ -288,7 +289,7 @@ public final class CoordinadorAplicacion {
     // ---------- Cuenta ----------
     public void registrar(FrmRegistro vista, RegistroUsuarioDTO datos) {
         vista.ocupado(true);
-        ejecutar(
+        ejecutarResultado(
                 vista,
                 () -> {
                     try {
@@ -307,7 +308,7 @@ public final class CoordinadorAplicacion {
 
     public void autenticar(FrmLogin vista, CredencialesDTO datos) {
         vista.ocupado(true);
-        ejecutar(
+        ejecutarResultado(
                 vista,
                 () -> {
                     try {
@@ -399,6 +400,30 @@ public final class CoordinadorAplicacion {
                 }
             }
         }.execute();
+    }
+
+    /**
+     * Ejecuta una tarea que devuelve ResultadoDTO fuera del hilo de Swing.
+     * - Si resultado.exitoso() es true: llama a exito con el dato.
+     * - Si resultado.exitoso() es false: llama a error con el mensaje de validación.
+     * - Si ocurre una Exception técnica (BD, red, etc.): la atrapa ejecutar() y
+     * muestra el error del sistema.
+     */
+    <T> void ejecutarResultado(JFrame destino, Tarea<ResultadoDTO<T>> tarea,
+            Consumer<T> exito, Consumer<String> error) {
+        ejecutar(
+                destino,
+                tarea,
+                resultado -> {
+                    if (resultado == null) {
+                        error.accept(MENSAJE_GENERICO);
+                    } else if (resultado.exitoso()) {
+                        exito.accept(resultado.dato());
+                    } else {
+                        error.accept(resultado.mensaje());
+                    }
+                },
+                error);
     }
 
     /**

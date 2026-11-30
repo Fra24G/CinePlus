@@ -1,6 +1,7 @@
 package com.cineplus.negocio.control;
 
 import com.cineplus.dto.RegistroUsuarioDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.UsuarioDTO;
 import com.cineplus.negocio.bo.UsuarioBO;
 
@@ -17,7 +18,7 @@ public class ControlRegistro {
         this.usuarioBO = usuarioBO;
     }
 
-    public UsuarioDTO registrarCuenta(RegistroUsuarioDTO datos) throws Exception {
+    public ResultadoDTO<UsuarioDTO> registrarCuenta(RegistroUsuarioDTO datos) throws Exception {
         return usuarioBO.registrar(datos);
     }
 }

@@ -1,6 +1,7 @@
 package com.cineplus.negocio.compra;
 
 import com.cineplus.dto.CotizacionDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.Asiento;
 import com.cineplus.entidades.Boleto;
 import com.cineplus.entidades.Compra;
@@ -64,7 +65,11 @@ public class CompraBuilder {
     /** 
      * calculo de montos y puntos sin crear nada 
      */
-    public CotizacionDTO cotizacion(int puntosDisponibles) throws Exception {
+    public ResultadoDTO<CotizacionDTO> cotizacion(int puntosDisponibles) {
+        ResultadoDTO<Double> montoRes = montoACobrar();
+        if (!montoRes.exitoso()) {
+            return ResultadoDTO.error(montoRes.mensaje());
+        }
         double subtotal = subtotal();
         double cargo = ReglasPrecio.cargoServicio(pro);
         double total = ReglasPrecio.redondear(subtotal + cargo);
@@ -74,28 +79,34 @@ public class CompraBuilder {
         double conPuntos = ReglasPrecio.redondear(Math.max(0, total - descuento));
 
         // Los puntos a ganar dependen de si en esta solicitud se pidio usar el saldo
-        int aGanar = ReglasPrecio.puntosGanados(montoACobrar(), pro);
+        int aGanar = ReglasPrecio.puntosGanados(montoRes.dato(), pro);
 
-        return new CotizacionDTO(subtotal, cargo, total, Math.max(0, puntosDisponibles),
-                usables, descuento, conPuntos, aGanar, pro);
+        return ResultadoDTO.ok(new CotizacionDTO(subtotal, cargo, total, Math.max(0, puntosDisponibles),
+                usables, descuento, conPuntos, aGanar, pro));
     }
 
     /** 
      * El total menos el valor de los puntos que fueron utilizados que es nunca menor de 0.
      */
-    public double montoACobrar() throws Exception {
-        exigirFuncionYAsientos();
+    public ResultadoDTO<Double> montoACobrar() {
+        String error = validarFuncionYAsientos();
+        if (error != null) {
+            return ResultadoDTO.error(error);
+        }
         double total = total();
-        return ReglasPrecio.redondear(Math.max(0, total - ReglasPrecio.valorPuntos(puntosAplicados(total))));
+        return ResultadoDTO.ok(ReglasPrecio.redondear(Math.max(0, total - ReglasPrecio.valorPuntos(puntosAplicados(total)))));
     }
 
     /** 
      * se crea la compra con un boleto por asiento pidiendo esos asientos y el pago aprobado. 
      */
-    public Compra construir() throws Exception {
-        exigirFuncionYAsientos();
+    public ResultadoDTO<Compra> construir() {
+        String error = validarFuncionYAsientos();
+        if (error != null) {
+            return ResultadoDTO.error(error);
+        }
         if (pago == null || !pago.aprobado()) {
-            throw new Exception("No se puede registrar la compra sin un pago aprobado.");
+            return ResultadoDTO.error("No se puede registrar la compra sin un pago aprobado.");
         }
 
         Compra compra = new Compra();
@@ -114,7 +125,7 @@ public class CompraBuilder {
 
         double total = total();
         int puntos = puntosAplicados(total);
-        double cobrado = montoACobrar();
+        double cobrado = ReglasPrecio.redondear(Math.max(0, total - ReglasPrecio.valorPuntos(puntos)));
 
         compra.setSubtotalBoletos(subtotal());
         compra.setCargoServicio(ReglasPrecio.cargoServicio(pro));
@@ -127,7 +138,7 @@ public class CompraBuilder {
         compra.setUltimosDigitos(pago.ultimosDigitos());
         compra.setEstadoPago(EstadoPago.APROBADO);
         compra.setListaDeProductos(new ArrayList<>(productos));
-        return compra;
+        return ResultadoDTO.ok(compra);
     }
 
     private double subtotal() {
@@ -149,9 +160,10 @@ public class CompraBuilder {
         return ReglasPrecio.puntosUsables(puntosUsados, total);
     }
 
-    private void exigirFuncionYAsientos() throws Exception {
+    private String validarFuncionYAsientos() {
         if (funcion == null || asientos.isEmpty()) {
-            throw new Exception("La compra necesita una función y al menos un asiento.");
+            return "La compra necesita una función y al menos un asiento.";
         }
+        return null;
     }
 }

@@ -23,6 +23,7 @@ import com.cineplus.dto.PerfilDTO;
 import com.cineplus.dto.PlanDTO;
 import com.cineplus.dto.RegistroUsuarioDTO;
 import com.cineplus.dto.ResenaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.dto.ResumenAdminDTO;
 import com.cineplus.dto.SalaDTO;
 import com.cineplus.dto.SesionDTO;
@@ -116,12 +117,16 @@ public class FachadaNegocio {
     // ---------- Cuenta y sesion ----------
 
     /** Crea la cuenta y deja la sesion abierta. */
-    public SesionDTO registrarCuenta(RegistroUsuarioDTO datos) throws Exception {
+    public ResultadoDTO<SesionDTO> registrarCuenta(RegistroUsuarioDTO datos) throws Exception {
         usuario.cerrarSesion();
-        return usuario.abrirSesion(registro.registrarCuenta(datos));
+        ResultadoDTO<UsuarioDTO> creado = registro.registrarCuenta(datos);
+        if (!creado.exitoso()) {
+            return ResultadoDTO.error(creado.mensaje());
+        }
+        return ResultadoDTO.ok(usuario.abrirSesion(creado.dato()));
     }
 
-    public SesionDTO autenticar(CredencialesDTO datos) throws Exception {
+    public ResultadoDTO<SesionDTO> autenticar(CredencialesDTO datos) throws Exception {
         return usuario.autenticar(datos);
     }
 
@@ -160,7 +165,7 @@ public class FachadaNegocio {
     }
 
     /** Datos completos de una pelicula del catalogo local. */
-    public PeliculaDTO obtenerPelicula(Integer idPelicula) throws Exception {
+    public ResultadoDTO<PeliculaDTO> obtenerPelicula(Integer idPelicula) throws Exception {
         return peliculaBO.obtener(idPelicula);
     }
 
@@ -176,52 +181,72 @@ public class FachadaNegocio {
     }
 
     /** Funciones futuras de la pelicula en ese cine. */
-    public List<FuncionDTO> listarFunciones(Integer idPelicula, Integer idCine) throws Exception {
+    public ResultadoDTO<List<FuncionDTO>> listarFunciones(Integer idPelicula, Integer idCine) throws Exception {
         return funcionBO.listarPorPelicula(idPelicula, idCine);
     }
 
     /** Mapa de asientos con ocupados y precio. */
-    public List<AsientoDTO> listarAsientos(Integer idFuncion) throws Exception {
+    public ResultadoDTO<List<AsientoDTO>> listarAsientos(Integer idFuncion) throws Exception {
         return funcionBO.listarAsientos(idFuncion);
     }
 
     // ---------- Compra ----------
 
-    public CotizacionDTO cotizar(SolicitudCompraDTO solicitud) throws Exception {
+    public ResultadoDTO<CotizacionDTO> cotizar(SolicitudCompraDTO solicitud) throws Exception {
         return controlCompra.cotizar(solicitud);
     }
 
-    public CompraDTO comprar(SolicitudCompraDTO solicitud) throws Exception {
+    public ResultadoDTO<CompraDTO> comprar(SolicitudCompraDTO solicitud) throws Exception {
         return controlCompra.confirmar(solicitud);
     }
 
     // ---------- Boletos, historial y cancelacion ----------
 
-    public PaginaDTO<BoletoDTO> listarBoletos(int pagina, int tamano) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        return boletoBO.listarBoletos(actual.idUsuario(), pagina, tamano);
+    public ResultadoDTO<PaginaDTO<BoletoDTO>> listarBoletos(int pagina, int tamano) throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        return boletoBO.listarBoletos(actual.dato().idUsuario(), pagina, tamano);
     }
 
     public byte[] generarQR(BoletoDTO boleto) throws Exception {
-        usuario.exigirSesion();
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return new byte[0];
+        }
         return boletoBO.generarQR(boleto);
     }
 
-    public PaginaDTO<CompraDTO> consultarHistorial(FiltroComprasDTO filtro) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        return historialBO.consultarHistorial(actual.idUsuario(), filtro);
+    public ResultadoDTO<PaginaDTO<CompraDTO>> consultarHistorial(FiltroComprasDTO filtro) throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        return historialBO.consultarHistorial(actual.dato().idUsuario(), filtro);
     }
 
-    public CompraDTO obtenerCompra(Integer idCompra) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        return historialBO.obtener(actual.idUsuario(), idCompra);
+    public ResultadoDTO<CompraDTO> obtenerCompra(Integer idCompra) throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        return historialBO.obtener(actual.dato().idUsuario(), idCompra);
     }
 
     /** Cancela la compra y refresca la sesion (los puntos cambian). */
-    public CompraDTO cancelarCompra(CancelacionDTO datos) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        CompraDTO compra = historialBO.cancelar(actual.idUsuario(), datos);
-        usuario.refrescar(usuarioBO.obtener(actual.idUsuario()));
+    public ResultadoDTO<CompraDTO> cancelarCompra(CancelacionDTO datos) throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        ResultadoDTO<CompraDTO> compra = historialBO.cancelar(actual.dato().idUsuario(), datos);
+        if (compra.exitoso()) {
+            ResultadoDTO<UsuarioDTO> fresco = usuarioBO.obtener(actual.dato().idUsuario());
+            if (fresco.exitoso()) {
+                usuario.refrescar(fresco.dato());
+            }
+        }
         return compra;
     }
 
@@ -231,19 +256,24 @@ public class FachadaNegocio {
         return membresiaBO.listarPlanes();
     }
 
-    public PerfilDTO obtenerPerfil() throws Exception {
+    public ResultadoDTO<PerfilDTO> obtenerPerfil() throws Exception {
         return controlMembresia.obtenerPerfil();
     }
 
-    public MembresiaDTO contratarPro(DatosPagoDTO pago) throws Exception {
+    public ResultadoDTO<MembresiaDTO> contratarPro(DatosPagoDTO pago) throws Exception {
         return controlMembresia.contratarPro(pago);
     }
 
     /** Actualiza el perfil y refresca la sesion. */
-    public UsuarioDTO actualizarPerfil(ActualizarPerfilDTO datos) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        UsuarioDTO actualizado = usuarioBO.actualizarPerfil(actual.idUsuario(), datos);
-        usuario.refrescar(actualizado);
+    public ResultadoDTO<UsuarioDTO> actualizarPerfil(ActualizarPerfilDTO datos) throws Exception {
+        ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
+        if (!actual.exitoso()) {
+            return ResultadoDTO.error(actual.mensaje());
+        }
+        ResultadoDTO<UsuarioDTO> actualizado = usuarioBO.actualizarPerfil(actual.dato().idUsuario(), datos);
+        if (actualizado.exitoso()) {
+            usuario.refrescar(actualizado.dato());
+        }
         return actualizado;
     }
 
@@ -257,66 +287,102 @@ public class FachadaNegocio {
         return resenaBO.listarPorPelicula(idPelicula, pagina, tamano);
     }
 
-    public ResenaDTO publicarResena(NuevaResenaDTO datos) throws Exception {
-        UsuarioDTO actual = usuario.exigirSesion();
-        return resenaBO.publicar(actual.idUsuario(), datos);
+    public ResultadoDTO<ResenaDTO> publicarResena(NuevaResenaDTO datos) throws Exception {
+        ResultadoDTO<UsuarioDTO> sesion = usuario.verificarSesion();
+        if (!sesion.exitoso()) {
+            return ResultadoDTO.error(sesion.mensaje());
+        }
+        return resenaBO.publicar(sesion.dato().idUsuario(), datos);
     }
 
     // ---------- Administracion (todas exigen rol ADMIN) ----------
 
-    public ResumenAdminDTO obtenerResumenAdmin() throws Exception {
-        usuario.exigirAdmin();
-        return adminBO.resumenSemana();
+    public ResultadoDTO<ResumenAdminDTO> obtenerResumenAdmin() throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
+        return ResultadoDTO.ok(adminBO.resumenSemana());
     }
 
-    public List<PeliculaDTO> listarPeliculasAdmin() throws Exception {
-        usuario.exigirAdmin();
-        return peliculaBO.listarTodas();
+    public ResultadoDTO<List<PeliculaDTO>> listarPeliculasAdmin() throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
+        return ResultadoDTO.ok(peliculaBO.listarTodas());
     }
 
-    public PeliculaDTO guardarPelicula(PeliculaDTO datos) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<PeliculaDTO> guardarPelicula(PeliculaDTO datos) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return peliculaBO.guardar(datos);
     }
 
-    public PeliculaDTO importarPelicula(String idExterno) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<PeliculaDTO> importarPelicula(String idExterno) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return peliculaBO.importar(idExterno, true);
     }
 
-    public void cambiarDisponibilidad(Integer idPelicula, boolean disponible) throws Exception {
-        usuario.exigirAdmin();
-        peliculaBO.cambiarDisponibilidad(idPelicula, disponible);
+    public ResultadoDTO<Void> cambiarDisponibilidad(Integer idPelicula, boolean disponible) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
+        return peliculaBO.cambiarDisponibilidad(idPelicula, disponible);
     }
 
     /** Guarda el poster que sube el admin y devuelve la ruta "archivo:..." para PeliculaDTO.imagen. */
-    public String subirPoster(byte[] imagen, String nombreArchivo) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<String> subirPoster(byte[] imagen, String nombreArchivo) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return servicioPeliculas.guardarPosterLocal(imagen, nombreArchivo);
     }
 
-    public List<SalaDTO> listarSalas(Integer idCine) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<List<SalaDTO>> listarSalas(Integer idCine) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return cineBO.listarSalas(idCine);
     }
 
-    public List<FuncionDTO> listarFuncionesAdmin(Integer idPelicula) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<List<FuncionDTO>> listarFuncionesAdmin(Integer idPelicula) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return funcionBO.listarPorPeliculaAdmin(idPelicula);
     }
 
-    public FuncionDTO guardarFuncion(GuardarFuncionDTO datos) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<FuncionDTO> guardarFuncion(GuardarFuncionDTO datos) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return funcionBO.guardar(datos);
     }
 
-    public void eliminarFuncion(Integer idFuncion) throws Exception {
-        usuario.exigirAdmin();
-        funcionBO.eliminar(idFuncion);
+    public ResultadoDTO<Void> eliminarFuncion(Integer idFuncion) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
+        return funcionBO.eliminar(idFuncion);
     }
 
-    public PaginaDTO<TransaccionDTO> listarTransacciones(FiltroComprasDTO filtro) throws Exception {
-        usuario.exigirAdmin();
+    public ResultadoDTO<PaginaDTO<TransaccionDTO>> listarTransacciones(FiltroComprasDTO filtro) throws Exception {
+        ResultadoDTO<Void> admin = usuario.verificarAdmin();
+        if (!admin.exitoso()) {
+            return ResultadoDTO.error(admin.mensaje());
+        }
         return historialBO.listarTransacciones(filtro);
     }
 }

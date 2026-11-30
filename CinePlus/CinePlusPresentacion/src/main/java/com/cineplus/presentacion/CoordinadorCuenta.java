@@ -2,7 +2,9 @@ package com.cineplus.presentacion;
 
 import com.cineplus.dto.ActualizarPerfilDTO;
 import com.cineplus.dto.DatosPagoDTO;
+import com.cineplus.dto.PerfilDTO;
 import com.cineplus.dto.PlanDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.presentacion.formularios.FrmMembresia;
 import com.cineplus.presentacion.formularios.FrmPagoMembresia;
 import com.cineplus.presentacion.formularios.FrmPerfil;
@@ -38,7 +40,7 @@ public final class CoordinadorCuenta {
     /** En segundo plano fachada.obtenerPerfil() y lo entrega a la vista. */
     public void cargarPerfil(FrmPerfil vista) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().obtenerPerfil(),
                 perfil -> {
@@ -54,7 +56,7 @@ public final class CoordinadorCuenta {
     /** Guarda el perfil; si sale bien muestra la confirmacion y regresa al perfil. */
     public void actualizarPerfil(FrmPerfil vista, ActualizarPerfilDTO datos) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().actualizarPerfil(datos),
                 usuario -> app.confirmar(MENSAJE_EXITO, this::abrirPerfil),
@@ -76,9 +78,15 @@ public final class CoordinadorCuenta {
     /** fachada.listarPlanes() y fachada.obtenerPerfil() → vista.mostrarPlanes(planes, pro). */
     public void cargarPlanes(FrmMembresia vista) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
-                () -> new Planes(app.fachada().listarPlanes(), app.fachada().obtenerPerfil().pro()),
+                () -> {
+                    ResultadoDTO<PerfilDTO> perfil = app.fachada().obtenerPerfil();
+                    if (!perfil.exitoso()) {
+                        return ResultadoDTO.error(perfil.mensaje());
+                    }
+                    return ResultadoDTO.ok(new Planes(app.fachada().listarPlanes(), perfil.dato().pro()));
+                },
                 planes -> {
                     vista.mostrarPlanes(planes.planes(), planes.pro());
                     vista.ocupado(false);
@@ -103,7 +111,7 @@ public final class CoordinadorCuenta {
      */
     public void contratarPro(FrmPagoMembresia vista, DatosPagoDTO pago) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().contratarPro(pago),
                 membresia -> {
@@ -111,7 +119,6 @@ public final class CoordinadorCuenta {
                     app.confirmar(MENSAJE_PRO, app::inicio);
                 },
                 mensaje -> {
-                    // Mientras no se integre Dev 3 llega "Pendiente: FabricaPago.para"
                     vista.limpiarTarjeta();
                     vista.ocupado(false);
                     vista.mostrarError(mensaje);

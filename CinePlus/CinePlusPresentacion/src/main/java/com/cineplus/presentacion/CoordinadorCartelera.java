@@ -93,7 +93,7 @@ public final class CoordinadorCartelera {
 
         vista.ocupado(true);
 
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().listarFunciones(idPelicula, idCine),
                 funciones -> {
@@ -128,7 +128,7 @@ public final class CoordinadorCartelera {
 
         vista.ocupado(true);
 
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().listarAsientos(idFuncion),
                 asientos -> {

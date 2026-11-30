@@ -3,6 +3,7 @@ package com.cineplus.negocio.bo;
 import com.cineplus.dto.DatosPagoDTO;
 import com.cineplus.dto.MembresiaDTO;
 import com.cineplus.dto.PlanDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.Membresia;
 import com.cineplus.entidades.Usuario;
 import com.cineplus.negocio.compra.pago.FabricaPago;
@@ -77,40 +78,43 @@ public class MembresiaBO {
      * Cobra $129 y crea la membresia Pro por 1 mes, todo en un UnitOfWork.
      * No se puede pagar con puntos ni contratar si ya hay una Pro activa.
      */
-    public MembresiaDTO contratarPro(Integer idUsuario, DatosPagoDTO pago) throws Exception {
+    public ResultadoDTO<MembresiaDTO> contratarPro(Integer idUsuario, DatosPagoDTO pago) throws Exception {
         if (idUsuario == null) {
-            throw new Exception("No se encontró el usuario.");
+            return ResultadoDTO.error("No se encontró el usuario.");
         }
         if (pago == null) {
-            throw new Exception("Elige un método de pago.");
+            return ResultadoDTO.error("Elige un método de pago.");
         }
         if (pago.usarPuntos()) {
-            throw new Exception("La membresía CinePLUS Pro no se puede pagar con puntos.");
+            return ResultadoDTO.error("La membresía CinePLUS Pro no se puede pagar con puntos.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
             uow.iniciar();
             LocalDateTime ahora = LocalDateTime.now();
 
-            Usuario usuario = uow.usuarioDAO().buscarPorId(idUsuario)
-                    .orElseThrow(() -> new Exception("No se encontró el usuario."));
+            Optional<Usuario> optUsuario = uow.usuarioDAO().buscarPorId(idUsuario);
+            if (optUsuario.isEmpty()) {
+                return ResultadoDTO.error("No se encontró el usuario.");
+            }
+            Usuario usuario = optUsuario.get();
 
             Optional<Membresia> activa = uow.membresiaDAO().buscarActiva(idUsuario, ahora);
             if (activa.isPresent() && PLAN_PRO.equals(activa.get().getNombrePlan())) {
-                throw new Exception("Ya eres miembro CinePLUS Pro.");
+                return ResultadoDTO.error("Ya eres miembro CinePLUS Pro.");
             }
 
-            // TODO: Funciona de punta a punta cuando se integre Dev 3 (FabricaPago y estrategias).
-            // Mientras tanto FabricaPago.para lanza "Pendiente: FabricaPago.para" y el mensaje
-            // llega a la vista por mostrarError.
-            IEstrategiaPago estrategia = FabricaPago.para(pago, PRECIO_PRO);
-            ResultadoPago resultado = estrategia.cobrar(PRECIO_PRO, pago);
+            ResultadoDTO<IEstrategiaPago> estrategiaRes = FabricaPago.para(pago, PRECIO_PRO);
+            if (!estrategiaRes.exitoso()) {
+                return ResultadoDTO.error(estrategiaRes.mensaje());
+            }
+            ResultadoPago resultado = estrategiaRes.dato().cobrar(PRECIO_PRO, pago);
             if (resultado == null || !resultado.aprobado()) {
                 String mensaje = (resultado != null && resultado.mensaje() != null
                         && !resultado.mensaje().isBlank())
                         ? resultado.mensaje()
                         : "El pago no fue aprobado. Revisa tus datos e inténtalo de nuevo.";
-                throw new Exception(mensaje);
+                return ResultadoDTO.error(mensaje);
             }
 
             Membresia membresia = new Membresia();
@@ -124,7 +128,7 @@ public class MembresiaBO {
 
             uow.membresiaDAO().insertar(membresia);
             uow.commit();
-            return aDTO(membresia);
+            return ResultadoDTO.ok(aDTO(membresia));
         }
     }
 

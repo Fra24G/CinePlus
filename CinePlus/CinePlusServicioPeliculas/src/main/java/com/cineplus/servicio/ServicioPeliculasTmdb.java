@@ -12,6 +12,7 @@ import javax.imageio.stream.ImageInputStream;
 import com.cineplus.dto.CarteleraDTO;
 import com.cineplus.dto.PeliculaDTO;
 import com.cineplus.dto.PeliculaExternaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -235,15 +236,15 @@ public List<PeliculaDTO> buscar(String texto) throws Exception {
 
     
 @Override
-public String guardarPosterLocal(byte[] imagen, String nombreArchivo)
+public ResultadoDTO<String> guardarPosterLocal(byte[] imagen, String nombreArchivo)
         throws Exception {
 
     if (imagen == null || imagen.length == 0) {
-        throw new Exception("Debes seleccionar una imagen.");
+        return ResultadoDTO.error("Debes seleccionar una imagen.");
     }
 
     if (imagen.length >= MAXIMO_BYTES) {
-        throw new Exception("El poster debe pesar menos de 5 MB.");
+        return ResultadoDTO.error("El poster debe pesar menos de 5 MB.");
     }
 
     String extension;
@@ -252,13 +253,13 @@ public String guardarPosterLocal(byte[] imagen, String nombreArchivo)
             new ByteArrayInputStream(imagen))) {
 
         if (entrada == null) {
-            throw new Exception("El archivo no es una imagen valida.");
+            return ResultadoDTO.error("El archivo no es una imagen valida.");
         }
 
         Iterator<ImageReader> lectores = ImageIO.getImageReaders(entrada);
 
         if (!lectores.hasNext()) {
-            throw new Exception("El archivo no es una imagen valida.");
+            return ResultadoDTO.error("El archivo no es una imagen valida.");
         }
 
         ImageReader lector = lectores.next();
@@ -267,10 +268,13 @@ public String guardarPosterLocal(byte[] imagen, String nombreArchivo)
             lector.setInput(entrada, true, true);
 
             if (lector.read(0) == null) {
-                throw new Exception("El archivo no es una imagen valida.");
+                return ResultadoDTO.error("El archivo no es una imagen valida.");
             }
 
             extension = extensionImagen(lector.getFormatName());
+            if (extension == null) {
+                return ResultadoDTO.error("El formato de imagen no es compatible.");
+            }
 
         } finally {
             lector.dispose();
@@ -296,7 +300,7 @@ public String guardarPosterLocal(byte[] imagen, String nombreArchivo)
 
         Files.write(carpeta.resolve(nombreUnico), imagen);
 
-        return PREFIJO_ARCHIVO + nombreUnico;
+        return ResultadoDTO.ok(PREFIJO_ARCHIVO + nombreUnico);
 
     } catch (IOException | RuntimeException e) {
         throw new Exception("No se pudo guardar el póster.", e);
@@ -617,8 +621,7 @@ private static String convertirClasificacion(
     };
 }
 
-private static String extensionImagen(String formato)
-        throws Exception {
+private static String extensionImagen(String formato) {
 
     String valor = formato.toLowerCase(Locale.ROOT);
 
@@ -628,8 +631,7 @@ private static String extensionImagen(String formato)
         case "gif" -> "gif";
         case "bmp" -> "bmp";
         case "wbmp" -> "wbmp";
-        default -> throw new Exception(
-                "El formato de imagen no es compatible.");
+        default -> null;
     };
 }
 

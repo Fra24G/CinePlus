@@ -37,7 +37,7 @@ public final class CoordinadorBoletos {
     /** Pide una pagina de boletos y la muestra en la vista. */
     public void cargarBoletos(FrmBoletos vista, int pagina) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().listarBoletos(pagina, BOLETOS_POR_PAGINA),
                 boletos -> {
@@ -72,7 +72,7 @@ public final class CoordinadorBoletos {
     /** Busca las compras con el filtro y las muestra en la vista. */
     public void cargarHistorial(FrmHistorial vista, FiltroComprasDTO filtro) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().consultarHistorial(filtro),
                 compras -> {
@@ -98,7 +98,7 @@ public final class CoordinadorBoletos {
     /** Busca la compra y la muestra en el detalle. */
     public void cargarCompra(FrmDetalleCompra vista, Integer idCompra) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().obtenerCompra(idCompra),
                 compra -> {
@@ -128,7 +128,7 @@ public final class CoordinadorBoletos {
      */
     public void cancelarCompra(FrmDetalleCompra vista, CancelacionDTO datos) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().cancelarCompra(datos),
                 compra -> app.confirmar(MENSAJE_EXITO, this::abrirHistorial),
@@ -148,7 +148,7 @@ public final class CoordinadorBoletos {
     /** Busca las transacciones con el filtro y las muestra en la vista. */
     public void cargarTransacciones(FrmTransacciones vista, FiltroComprasDTO filtro) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().listarTransacciones(filtro),
                 transacciones -> {

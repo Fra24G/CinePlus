@@ -4,6 +4,7 @@ package com.cineplus.negocio.bo;
 import com.cineplus.dto.AsientoDTO;
 import com.cineplus.dto.FuncionDTO;
 import com.cineplus.dto.GuardarFuncionDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.Asiento;
 import com.cineplus.entidades.Funcion;
 import com.cineplus.entidades.Pelicula;
@@ -26,12 +27,12 @@ import java.util.Set;
 public class FuncionBO {
 
     /** Funciones futuras de una pelicula en un cine */
-    public List<FuncionDTO> listarPorPelicula(
+    public ResultadoDTO<List<FuncionDTO>> listarPorPelicula(
             Integer idPelicula, Integer idCine) throws Exception {
 
         if (idPelicula == null || idPelicula <= 0
                 || idCine == null || idCine <= 0) {
-            throw new Exception("La película y el cine son obligatorios.");
+            return ResultadoDTO.error("La película y el cine son obligatorios.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -44,16 +45,16 @@ public class FuncionBO {
                 resultado.add(aDTO(funcion));
             }
 
-            return resultado;
+            return ResultadoDTO.ok(resultado);
         }
     }
 
     /** Todas las funciones de una pelicula para administracion */
-    public List<FuncionDTO> listarPorPeliculaAdmin(
+    public ResultadoDTO<List<FuncionDTO>> listarPorPeliculaAdmin(
             Integer idPelicula) throws Exception {
 
         if (idPelicula == null || idPelicula <= 0) {
-            throw new Exception("El id de la película no es válido.");
+            return ResultadoDTO.error("El id de la película no es válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -66,14 +67,14 @@ public class FuncionBO {
                 resultado.add(aDTO(funcion));
             }
 
-            return resultado;
+            return ResultadoDTO.ok(resultado);
         }
     }
 
     /** Busca una funcion por su id */
-    public FuncionDTO obtener(Integer idFuncion) throws Exception {
+    public ResultadoDTO<FuncionDTO> obtener(Integer idFuncion) throws Exception {
         if (idFuncion == null || idFuncion <= 0) {
-            throw new Exception("El id de la función no es válido.");
+            return ResultadoDTO.error("El id de la función no es válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -81,16 +82,19 @@ public class FuncionBO {
                     uow.funcionDAO().buscarPorId(idFuncion);
 
             if (encontrada.isEmpty()) {
-                throw new Exception("No se encontró la función.");
+                return ResultadoDTO.error("No se encontró la función.");
             }
 
-            return aDTO(encontrada.get());
+            return ResultadoDTO.ok(aDTO(encontrada.get()));
         }
     }
 
     /** Crea o actualiza una funcion revisando los empalmes */
-    public FuncionDTO guardar(GuardarFuncionDTO datos) throws Exception {
-        ValidacionesCatalogo.funcion(datos);
+    public ResultadoDTO<FuncionDTO> guardar(GuardarFuncionDTO datos) throws Exception {
+        List<String> errores = ValidacionesCatalogo.funcion(datos);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
 
         try (UnitOfWork uow = new UnitOfWork()) {
             uow.iniciar();
@@ -100,7 +104,7 @@ public class FuncionBO {
                     uow.peliculaDAO().buscarPorId(datos.idPelicula());
 
             if (peliculaEncontrada.isEmpty()) {
-                throw new Exception("No se encontró la película.");
+                return ResultadoDTO.error("No se encontró la película.");
             }
 
             // Comprueba que la sala exista
@@ -108,7 +112,7 @@ public class FuncionBO {
                     uow.salaDAO().buscarPorId(datos.idSala());
 
             if (salaEncontrada.isEmpty()) {
-                throw new Exception("No se encontró la sala.");
+                return ResultadoDTO.error("No se encontró la sala.");
             }
 
             Pelicula pelicula = peliculaEncontrada.get();
@@ -124,51 +128,52 @@ public class FuncionBO {
                         uow.funcionDAO().buscarPorId(datos.idFuncion());
 
                 if (funcionEncontrada.isEmpty()) {
-                    throw new Exception("No se encontró la función.");
+                    return ResultadoDTO.error("No se encontró la función.");
                 }
 
                 funcion = funcionEncontrada.get();
 
-                // Si ya se vendieron boletos, no se permite cambiar
-                // la sala ni la fecha de la funcion
                 // Si ya hay boletos vendidos, se protegen los datos de la funcion
-long boletosVendidos =
-        uow.boletoDAO().contarPorFuncion(datos.idFuncion());
+                long boletosVendidos =
+                        uow.boletoDAO().contarPorFuncion(datos.idFuncion());
 
-if (boletosVendidos > 0) {
+                if (boletosVendidos > 0) {
 
-    boolean cambioPelicula = !Objects.equals(
-            funcion.getPelicula().getIdPelicula(),
-            datos.idPelicula());
+                    boolean cambioPelicula = !Objects.equals(
+                            funcion.getPelicula().getIdPelicula(),
+                            datos.idPelicula());
 
-    boolean cambioSala = !Objects.equals(
-            funcion.getSala().getIdSala(),
-            datos.idSala());
+                    boolean cambioSala = !Objects.equals(
+                            funcion.getSala().getIdSala(),
+                            datos.idSala());
 
-    boolean cambioFecha = !Objects.equals(
-            funcion.getFechaHora(),
-            datos.fechaHora());
+                    boolean cambioFecha = !Objects.equals(
+                            funcion.getFechaHora(),
+                            datos.fechaHora());
 
-    boolean cambioTipo = !Objects.equals(
-            funcion.getTipo(),
-            TipoFuncion.valueOf(datos.tipo()));
+                    boolean cambioTipo = !Objects.equals(
+                            funcion.getTipo(),
+                            TipoFuncion.valueOf(datos.tipo()));
 
-    boolean cambioFormato = !Objects.equals(
-            funcion.getFormato(),
-            FormatoFuncion.valueOf(datos.formato()));
+                    boolean cambioFormato = !Objects.equals(
+                            funcion.getFormato(),
+                            FormatoFuncion.valueOf(datos.formato()));
 
-    if (cambioPelicula || cambioSala || cambioFecha
-            || cambioTipo || cambioFormato) {
+                    if (cambioPelicula || cambioSala || cambioFecha
+                            || cambioTipo || cambioFormato) {
 
-        throw new Exception(
-                "No se pueden modificar los datos de una "
-                + "funcion que ya tiene boletos vendidos");
-    }
-}
+                        return ResultadoDTO.error(
+                                "No se pueden modificar los datos de una "
+                                + "funcion que ya tiene boletos vendidos");
+                    }
+                }
             }
 
             // Revisa que no exista otra función en ese horario
-            revisarEmpalme(uow, datos, pelicula);
+            String errorEmpalme = revisarEmpalme(uow, datos, pelicula);
+            if (errorEmpalme != null) {
+                return ResultadoDTO.error(errorEmpalme);
+            }
 
             funcion.setPelicula(pelicula);
             funcion.setSala(sala);
@@ -186,12 +191,12 @@ if (boletosVendidos > 0) {
 
             uow.commit();
 
-            return aDTO(guardada);
+            return ResultadoDTO.ok(aDTO(guardada));
         }
     }
 
-    /** Revisa si el horario se empalma con otra funcion de la sala*/
-    private void revisarEmpalme(
+    /** Revisa si el horario se empalma con otra funcion de la sala. Devuelve error o null. */
+    private String revisarEmpalme(
             UnitOfWork uow,
             GuardarFuncionDTO datos,
             Pelicula pelicula) throws Exception {
@@ -235,16 +240,16 @@ if (boletosVendidos > 0) {
                     && !inicioOtra.isAfter(finNuevo);
 
             if (seEmpalman) {
-                throw new Exception(
-                        "La sala ya tiene una función en ese horario.");
+                return "La sala ya tiene una función en ese horario.";
             }
         }
+        return null;
     }
 
     /** Elimina una funcion si no tiene boletos vendidos */
-    public void eliminar(Integer idFuncion) throws Exception {
+    public ResultadoDTO<Void> eliminar(Integer idFuncion) throws Exception {
         if (idFuncion == null || idFuncion <= 0) {
-            throw new Exception("El id de la función no es válido.");
+            return ResultadoDTO.error("El id de la función no es válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -254,28 +259,29 @@ if (boletosVendidos > 0) {
                     uow.funcionDAO().buscarPorId(idFuncion);
 
             if (encontrada.isEmpty()) {
-                throw new Exception("No se encontró la función.");
+                return ResultadoDTO.error("No se encontró la función.");
             }
 
             long boletosVendidos =
                     uow.boletoDAO().contarPorFuncion(idFuncion);
 
             if (boletosVendidos > 0) {
-                throw new Exception(
+                return ResultadoDTO.error(
                         "No se puede eliminar: ya tiene boletos vendidos.");
             }
 
             uow.funcionDAO().eliminar(encontrada.get());
             uow.commit();
+            return ResultadoDTO.ok();
         }
     }
 
     /** Obtiene los asientos de una funcion con su precio y disponibilidad */
-    public List<AsientoDTO> listarAsientos(Integer idFuncion)
+    public ResultadoDTO<List<AsientoDTO>> listarAsientos(Integer idFuncion)
             throws Exception {
 
         if (idFuncion == null || idFuncion <= 0) {
-            throw new Exception("El id de la función no es válido.");
+            return ResultadoDTO.error("El id de la función no es válido.");
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -283,7 +289,7 @@ if (boletosVendidos > 0) {
                     uow.funcionDAO().buscarPorId(idFuncion);
 
             if (encontrada.isEmpty()) {
-                throw new Exception("No se encontró la función.");
+                return ResultadoDTO.error("No se encontró la función.");
             }
 
             Funcion funcion = encontrada.get();
@@ -322,7 +328,7 @@ if (boletosVendidos > 0) {
                 ));
             }
 
-            return resultado;
+            return ResultadoDTO.ok(resultado);
         }
     }
 

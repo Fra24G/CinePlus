@@ -4,6 +4,7 @@ import com.cineplus.dto.NuevaResenaDTO;
 import com.cineplus.dto.PaginaDTO;
 import com.cineplus.dto.PeliculaDTO;
 import com.cineplus.dto.ResenaDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.presentacion.formularios.FrmComunidad;
 import com.cineplus.presentacion.formularios.FrmPublicarResena;
 import com.cineplus.presentacion.formularios.FrmResenasPelicula;
@@ -44,8 +45,11 @@ public final class CoordinadorComunidad {
                     Map<Integer, PeliculaDTO> peliculas = new HashMap<>();
                     for (ResenaDTO resena : resenas.elementos()) {
                         if (!peliculas.containsKey(resena.idPelicula())) {
-                            peliculas.put(resena.idPelicula(),
-                                    app.fachada().obtenerPelicula(resena.idPelicula()));
+                            ResultadoDTO<PeliculaDTO> resPelicula =
+                                    app.fachada().obtenerPelicula(resena.idPelicula());
+                            if (resPelicula.exitoso()) {
+                                peliculas.put(resena.idPelicula(), resPelicula.dato());
+                            }
                         }
                     }
                     return new Muro(resenas, peliculas);
@@ -127,7 +131,7 @@ public final class CoordinadorComunidad {
     /** Publica una nueva resena y muestra confirmacion. */
     public void publicar(FrmPublicarResena vista, NuevaResenaDTO datos) {
         vista.ocupado(true);
-        app.ejecutar(
+        app.ejecutarResultado(
                 vista,
                 () -> app.fachada().publicarResena(datos),
                 resena -> app.confirmar("¡Se realizó la operación con éxito!", this::abrir),

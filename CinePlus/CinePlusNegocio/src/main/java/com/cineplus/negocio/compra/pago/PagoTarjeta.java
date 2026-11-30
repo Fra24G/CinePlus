@@ -4,6 +4,8 @@ import com.cineplus.dto.DatosPagoDTO;
 import com.cineplus.dto.DatosTarjetaDTO;
 import com.cineplus.entidades.enums.MetodoPago;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Pago simulado con tarjeta. Nunca se guarda el numero completo ni el CVV.
@@ -18,29 +20,34 @@ public class PagoTarjeta implements IEstrategiaPago {
     private static final String TERMINACION_DENEGADA = "0000";
 
     @Override
-    public ResultadoPago cobrar(double monto, DatosPagoDTO datos) throws Exception {
+    public ResultadoPago cobrar(double monto, DatosPagoDTO datos) {
         DatosTarjetaDTO tarjeta = datos == null ? null : datos.tarjeta();
         if (tarjeta == null) {
-            throw new Exception("Captura los datos de tu tarjeta.");
+            return new ResultadoPago(false, MetodoPago.TARJETA, null, "Captura los datos de tu tarjeta.");
         }
 
+        List<String> errores = new ArrayList<>();
         String titular = tarjeta.nombreTitular() == null ? "" : tarjeta.nombreTitular().trim();
         if (titular.isEmpty()) {
-            throw new Exception("Escribe el nombre del titular de la tarjeta.");
+            errores.add("Escribe el nombre del titular de la tarjeta.");
         }
 
         String numero = tarjeta.numero() == null ? "" : tarjeta.numero().replaceAll("[\\s-]", "");
         if (!numero.matches("\\d{13,19}") || !luhn(numero)) {
-            throw new Exception("El número de tarjeta no es válido.");
+            errores.add("El número de tarjeta no es válido.");
         }
 
         if (!vigente(tarjeta.vencimiento())) {
-            throw new Exception("La fecha de vencimiento no es válida o la tarjeta ya venció.");
+            errores.add("La fecha de vencimiento no es válida o la tarjeta ya venció.");
         }
 
         String cvv = tarjeta.cvv() == null ? "" : tarjeta.cvv().trim();
         if (!cvv.matches("\\d{3,4}")) {
-            throw new Exception("El CVV debe tener 3 o 4 dígitos.");
+            errores.add("El CVV debe tener 3 o 4 dígitos.");
+        }
+
+        if (!errores.isEmpty()) {
+            return new ResultadoPago(false, MetodoPago.TARJETA, null, String.join(" • ", errores));
         }
 
         String ultimos = numero.substring(numero.length() - 4);

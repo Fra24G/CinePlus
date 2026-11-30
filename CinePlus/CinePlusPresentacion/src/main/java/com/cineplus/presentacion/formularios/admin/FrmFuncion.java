@@ -316,33 +316,36 @@ public class FrmFuncion extends JFrame {
         Tema.marcarError(txtFecha, false);
         Tema.marcarError(txtHora, false);
 
+        List<String> errores = new ArrayList<>();
         if (pelicula == null || pelicula.idPelicula() == null) {
-            mostrarError("Película inválida.");
-            return;
+            errores.add("Película inválida.");
         }
-        if (!(cmbSala.getSelectedItem() instanceof SalaDTO sala)) {
-            mostrarError("Selecciona un cine y una sala disponibles.");
-            return;
+        SalaDTO sala = (cmbSala.getSelectedItem() instanceof SalaDTO seleccionada) ? seleccionada : null;
+        if (sala == null) {
+            errores.add("Selecciona un cine y una sala disponibles.");
         }
 
-        LocalDate fecha;
+        LocalDate fecha = null;
         try {
             String texto = txtFecha.getText().trim();
             fecha = texto.contains("/")
                     ? LocalDate.parse(texto, LECTURA_FECHA) : LocalDate.parse(texto);
         } catch (DateTimeParseException e) {
             Tema.marcarError(txtFecha, true);
-            mostrarError("Fecha inválida. Usa el formato dd/mm/aaaa.");
-            return;
+            errores.add("Fecha inválida. Usa el formato dd/mm/aaaa.");
         }
 
-        LocalTime hora;
+        LocalTime hora = null;
         try {
             // Acepta 18:30 o 18:30:00
             hora = LocalTime.parse(txtHora.getText().trim());
         } catch (DateTimeParseException e) {
             Tema.marcarError(txtHora, true);
-            mostrarError("Hora inválida. Usa el formato HH:mm (ej. 18:30).");
+            errores.add("Hora inválida. Usa el formato HH:mm (ej. 18:30).");
+        }
+
+        if (!errores.isEmpty()) {
+            mostrarError(String.join(" • ", errores));
             return;
         }
 

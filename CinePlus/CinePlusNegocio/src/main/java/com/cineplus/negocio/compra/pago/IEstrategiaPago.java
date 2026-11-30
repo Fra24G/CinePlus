@@ -11,7 +11,7 @@ import com.cineplus.entidades.enums.MetodoPago;
 public interface IEstrategiaPago {
 
     /** Intenta cobrar el monto con los datos recibidos y devuelve si se aprobo. */
-    ResultadoPago cobrar(double monto, DatosPagoDTO datos) throws Exception;
+    ResultadoPago cobrar(double monto, DatosPagoDTO datos);
 
     /** Metodo de pago que representa esta estrategia. */
     MetodoPago metodo();
