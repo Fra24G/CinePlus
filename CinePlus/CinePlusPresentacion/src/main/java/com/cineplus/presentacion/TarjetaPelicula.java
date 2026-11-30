@@ -54,8 +54,10 @@ public final class TarjetaPelicula extends JPanel {
                     alSeleccionar.accept(pelicula);
                 }
             };
-            addMouseListener(seleccion);
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            for (java.awt.Component componente : new java.awt.Component[]{this, poster, ficha}) {
+                componente.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                componente.addMouseListener(seleccion);
+            }
         }
         cargarPoster(poster, pelicula, coordinador);
     }
