@@ -17,6 +17,8 @@ import java.util.List;
 public class BoletoBO {
 
     private static final int TAMANO_MAXIMO_PAGINA = 50;
+    /** Tamano en pixeles del PNG del QR. */
+    private static final int TAMANO_QR = 220;
 
     private final IGeneradorQR generadorQR;
 
@@ -47,6 +49,9 @@ public class BoletoBO {
 
     /** Imagen PNG del QR del boleto. */
     public byte[] generarQR(BoletoDTO boleto) throws Exception {
-        throw new Exception("Pendiente: BoletoBO.generarQR");
+        if (boleto == null || boleto.codigo() == null || boleto.codigo().isBlank()) {
+            throw new Exception("No se encontró el boleto.");
+        }
+        return generadorQR.generarPng(boleto.codigo(), TAMANO_QR);
     }
 }

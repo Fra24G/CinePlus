@@ -4,7 +4,7 @@ package com.cineplus.cineplusservicioqr;
  * PATRON ADAPTER (objetivo). Contrato del generador de codigos QR.
  * Negocio solo conoce esta interfaz, no la libreria que genera el QR.
  *
- * @author luisf
+ * @author Mario Perez
  */
 public interface IGeneradorQR {
 

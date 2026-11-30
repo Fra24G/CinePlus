@@ -8,14 +8,17 @@ import java.awt.Insets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingWorker;
 
 /**
  * Tarjeta de un boleto en "Mis boletos": pelicula, fecha y hora, tipo, asiento,
@@ -43,6 +46,35 @@ public class TarjetaBoleto extends JPanel {
         Tema.tarjetaConBorde(this, Tema.TARJETA_MORADA, Tema.BORDE_TARJETA, 16, new Insets(16, 16, 16, 20));
         add(crearZonaQR(), BorderLayout.WEST);
         add(crearDatos(), BorderLayout.CENTER);
+        cargarQR();
+    }
+
+    /**
+     * Pide el PNG del QR en segundo plano y lo pinta en el recuadro. Si no llega
+     * la imagen, el recuadro se queda con el texto "Código QR".
+     */
+    private void cargarQR() {
+        new SwingWorker<byte[], Void>() {
+            @Override
+            protected byte[] doInBackground() {
+                return coordinador.boletos().qr(boleto);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    byte[] png = get();
+                    if (png != null && png.length > 0) {
+                        lblQR.setText("");
+                        lblQR.setIcon(new ImageIcon(png));
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    // Sin imagen: se queda el texto "Código QR"
+                }
+            }
+        }.execute();
     }
 
     /** Recuadro del codigo QR. */
@@ -90,7 +122,6 @@ public class TarjetaBoleto extends JPanel {
         return datos;
     }
 
-   
     private static String fechaLarga(LocalDateTime fecha) {
         if (fecha == null) {
             return "";
@@ -99,7 +130,6 @@ public class TarjetaBoleto extends JPanel {
         return Character.toUpperCase(texto.charAt(0)) + texto.substring(1);
     }
 
- 
     private static String hora(LocalDateTime fecha) {
         return fecha == null ? "" : HORA.format(fecha);
     }
