@@ -102,7 +102,7 @@ public class FuncionDAO implements IFuncionDAO {
             return em.createQuery(
                     "SELECT f FROM Funcion f "
                     + "WHERE f.pelicula.idPelicula = :idPelicula "
-                    + "ORDER BY f.fechaHora",
+                   + "ORDER BY f.fechaHora DESC",
                     Funcion.class)
                     .setParameter("idPelicula", idPelicula)
                     .getResultList();
