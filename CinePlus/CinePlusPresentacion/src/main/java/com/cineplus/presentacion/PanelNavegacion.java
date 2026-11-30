@@ -208,7 +208,7 @@ public final class PanelNavegacion extends JPanel {
         }
     }
 
-    /** Boton de texto limpio; solo pinta la pastilla vino oscuro cuando es la seccion activa. */
+    /** Boton de texto limpio solo pinta la pastilla vino oscuro cuando es la seccion activa. */
     private static final class BotonSeccion extends JButton {
 
         private boolean activo;

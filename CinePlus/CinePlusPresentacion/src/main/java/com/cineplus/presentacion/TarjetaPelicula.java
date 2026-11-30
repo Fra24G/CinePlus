@@ -25,9 +25,10 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingWorker;
 
 /**
- * Tarjeta de una pelicula: poster redondeado con recorte tipo OBJECT_COVER y debajo el
- * texto centrado ("Titulo - Año" en la primera linea y el director en la segunda), tal
- * como en el Figma. Al hacer clic llama a alSeleccionar con la pelicula.
+ * Tarjeta de una pelicula: poster redondeado con recorte tipo OBJECT_COVER y
+ * debajo el texto centrado ("Titulo - Año" en la primera linea y el director en
+ * la segunda), tal como en el Figma. Al hacer clic llama a alSeleccionar con la
+ * pelicula.
  *
  * @author luisf
  */
@@ -47,16 +48,20 @@ public final class TarjetaPelicula extends JPanel {
         add(poster);
         add(ficha);
         if (alSeleccionar != null) {
-
-    MouseAdapter seleccion = new MouseAdapter() {
-        @Override
-        public void mouseClicked(MouseEvent evento) {
-            alSeleccionar.accept(pelicula);
+            MouseAdapter seleccion = new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent evento) {
+                    alSeleccionar.accept(pelicula);
+                }
+            };
+            addMouseListener(seleccion);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
         cargarPoster(poster, pelicula, coordinador);
     }
 
     @Override
+
     public void doLayout() {
         int altoFicha = 68;
         int altoDisponible = Math.max(0, getHeight() - altoFicha);
@@ -71,7 +76,10 @@ public final class TarjetaPelicula extends JPanel {
         return new Dimension(190, 350);
     }
 
-    /** Solo el poster (sin ficha), del tamano indicado. Lo usan las tarjetas de resena. */
+    /**
+     * Solo el poster (sin ficha), del tamano indicado. Lo usan las tarjetas de
+     * resena.
+     */
     public static JPanel miniatura(
             PeliculaDTO pelicula, CoordinadorAplicacion coordinador, int ancho, int alto) {
         LienzoPoster lienzo = new LienzoPoster();
@@ -100,8 +108,8 @@ public final class TarjetaPelicula extends JPanel {
         String contenido = "<html><div style='text-align:center; width:135px; padding:0 4px'>"
                 + "<b>" + Tema.escapar(primeraLinea) + "</b>"
                 + (segundaLinea.isEmpty()
-                        ? ""
-                        : "<br><font color='#d4cdd1'><b>" + Tema.escapar(segundaLinea) + "</b></font>")
+                ? ""
+                : "<br><font color='#d4cdd1'><b>" + Tema.escapar(segundaLinea) + "</b></font>")
                 + "</div></html>";
         JLabel etiqueta = new JLabel(contenido, SwingConstants.CENTER);
         etiqueta.setPreferredSize(new Dimension(180, 58));
@@ -168,7 +176,10 @@ public final class TarjetaPelicula extends JPanel {
             }
         }
 
-        /** OBJECT_COVER: rellena todo el rectangulo redondeado sin dejar franjas a los lados. */
+        /**
+         * OBJECT_COVER: rellena todo el rectangulo redondeado sin dejar franjas
+         * a los lados.
+         */
         private void pintarImagen(Graphics2D lienzo) {
             lienzo.clip(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 22, 22));
             double escala = Math.max(

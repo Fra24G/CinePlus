@@ -1,4 +1,3 @@
-
 package com.cineplus.presentacion.formularios;
 
 import com.cineplus.dto.PeliculaDTO;
@@ -62,7 +61,9 @@ public class FrmCartelera extends JFrame {
         construirPantalla();
     }
 
-    /** Configura las propiedades generales de la ventana */
+    /**
+     * Configura las propiedades generales de la ventana
+     */
     private void configurarVentana() {
         setTitle("CinePlus · Cartelera");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -73,7 +74,9 @@ public class FrmCartelera extends JFrame {
         Tema.preparar(this);
     }
 
-    /** Construye la pantalla utilizando los componentes compartidos */
+    /**
+     * Construye la pantalla utilizando los componentes compartidos
+     */
     private void construirPantalla() {
 
         // Encabezado con logo y buscador
@@ -143,7 +146,9 @@ public class FrmCartelera extends JFrame {
         setLocationRelativeTo(null);
     }
 
-    /** Recibe las peliculas de la cartelera local */
+    /**
+     * Recibe las peliculas de la cartelera local
+     */
     public void mostrarPeliculas(List<PeliculaDTO> peliculas) {
 
         this.peliculas = peliculas == null
@@ -156,13 +161,17 @@ public class FrmCartelera extends JFrame {
         actualizarTarjetas();
     }
 
-    /** Filtra las peliculas por su titulo */
+    /**
+     * Filtra las peliculas por su titulo
+     */
     private void filtrar(String texto) {
         busqueda = texto == null ? "" : texto;
         actualizarTarjetas();
     }
 
-    /** Actualiza las tarjetas que se muestran en pantalla*/
+    /**
+     * Actualiza las tarjetas que se muestran en pantalla
+     */
     private void actualizarTarjetas() {
 
         if (pnlTarjetas == null) {
@@ -218,16 +227,20 @@ public class FrmCartelera extends JFrame {
         pnlResultados.repaint();
     }
 
-    /** Cambia entre la cuadricula y el mensaje vacio */
+    /**
+     * Cambia entre la cuadricula y el mensaje vacio
+     */
     private void mostrarResultado(String nombre) {
 
-        CardLayout layout =
-                (CardLayout) pnlResultados.getLayout();
+        CardLayout layout
+                = (CardLayout) pnlResultados.getLayout();
 
         layout.show(pnlResultados, nombre);
     }
 
-    /** Controla el estado de carga de la pantalla */
+    /**
+     * Controla el estado de carga de la pantalla
+     */
     public void ocupado(boolean ocupado) {
 
         if (ocupado) {
@@ -245,6 +258,7 @@ public class FrmCartelera extends JFrame {
         } else {
 
             cambiarHabilitacion(encabezado, true);
+            cambiarHabilitacion(navegacion, true);
 
             if (navegacion != null) {
                 navegacion.actualizar();
@@ -259,7 +273,9 @@ public class FrmCartelera extends JFrame {
         }
     }
 
-    /** Muestra los errores recibidos desde la capa de negocio */
+    /**
+     * Muestra los errores recibidos desde la capa de negocio
+     */
     public void mostrarError(String mensaje) {
 
         lblEstado.setText(
@@ -272,7 +288,9 @@ public class FrmCartelera extends JFrame {
         lblEstado.setVisible(true);
     }
 
-    /** Habilita o deshabilita los componentes de un panel */
+    /**
+     * Habilita o deshabilita los componentes de un panel
+     */
     private void cambiarHabilitacion(
             Component componente, boolean habilitado) {
 
