@@ -45,6 +45,12 @@ import java.util.Map;
  */
 public class ServicioPeliculasTmdb implements IServicioPeliculas {
 
+    static {
+        if (System.getProperty("java.net.preferIPv6Addresses") == null) {
+            System.setProperty("java.net.preferIPv6Addresses", "system");
+        }
+    }
+
     /**
      * Prefijo que marca un poster incluido dentro del programa.
      */
@@ -53,6 +59,7 @@ public class ServicioPeliculasTmdb implements IServicioPeliculas {
     /**
      * Clave de respaldo para que funcione sin configurar nada.
      */
+    private static final String CLAVE_RESPALDO = "2886c538acb98bef8931539c13adb704";
 
     private static final String PREFIJO_ARCHIVO = "archivo:";
     private static final long MAXIMO_BYTES = 5_000_000;
@@ -309,8 +316,11 @@ private static String leerClave() {
         clave = System.getenv("CINEPLUS_TMDB_TOKEN");
     }
 
-    return (clave == null || clave.isBlank())
-            ? null : clave.trim();
+    if (clave == null || clave.isBlank()) {
+        return CLAVE_RESPALDO;
+    }
+
+    return clave.trim();
 }
 
 

@@ -6,6 +6,12 @@ import javax.swing.SwingUtilities;
 
 public final class Aplicacion {
 
+    static {
+        if (System.getProperty("java.net.preferIPv6Addresses") == null) {
+            System.setProperty("java.net.preferIPv6Addresses", "system");
+        }
+    }
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(
                 () -> {
