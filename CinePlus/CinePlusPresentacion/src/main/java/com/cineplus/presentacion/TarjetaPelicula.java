@@ -53,19 +53,7 @@ public final class TarjetaPelicula extends JPanel {
         public void mouseClicked(MouseEvent evento) {
             alSeleccionar.accept(pelicula);
         }
-    };
-
-    Cursor cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
-
-    setCursor(cursor);
-    poster.setCursor(cursor);
-    ficha.setCursor(cursor);
-
-    addMouseListener(seleccion);
-    poster.addMouseListener(seleccion);
-    ficha.addMouseListener(seleccion);
-}
-        cargarPoster(pelicula, coordinador);
+        cargarPoster(poster, pelicula, coordinador);
     }
 
     @Override
@@ -81,6 +69,20 @@ public final class TarjetaPelicula extends JPanel {
     @Override
     public Dimension getPreferredSize() {
         return new Dimension(190, 350);
+    }
+
+    /** Solo el poster (sin ficha), del tamano indicado. Lo usan las tarjetas de resena. */
+    public static JPanel miniatura(
+            PeliculaDTO pelicula, CoordinadorAplicacion coordinador, int ancho, int alto) {
+        LienzoPoster lienzo = new LienzoPoster();
+        Dimension tamano = new Dimension(ancho, alto);
+        lienzo.setPreferredSize(tamano);
+        lienzo.setMinimumSize(tamano);
+        lienzo.setMaximumSize(tamano);
+        if (pelicula != null) {
+            cargarPoster(lienzo, pelicula, coordinador);
+        }
+        return lienzo;
     }
 
     private JLabel crearFicha(PeliculaDTO pelicula) {
@@ -110,7 +112,8 @@ public final class TarjetaPelicula extends JPanel {
         return etiqueta;
     }
 
-    private void cargarPoster(PeliculaDTO pelicula, CoordinadorAplicacion coordinador) {
+    private static void cargarPoster(
+            LienzoPoster poster, PeliculaDTO pelicula, CoordinadorAplicacion coordinador) {
         if (coordinador == null) {
             return;
         }
@@ -182,6 +185,17 @@ public final class TarjetaPelicula extends JPanel {
 
         private void pintarEstadoVacio(Graphics2D lienzo) {
             lienzo.setColor(Tema.MUTED);
+            if (getWidth() < 110) {
+                lienzo.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+                int centro = getWidth() / 2;
+                for (int i = 0; i < 2; i++) {
+                    String linea = i == 0 ? "Sin" : "póster";
+                    lienzo.drawString(linea,
+                            centro - lienzo.getFontMetrics().stringWidth(linea) / 2,
+                            getHeight() / 2 + i * 14);
+                }
+                return;
+            }
             lienzo.setFont(Tema.fuenteLogo(15));
             lienzo.drawString("CinePLUS", 18, getHeight() / 2);
             lienzo.setFont(new Font("Segoe UI", Font.PLAIN, 11));

@@ -1,108 +1,102 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.cineplus.presentacion;
 
+import com.cineplus.dto.PeliculaDTO;
 import com.cineplus.dto.ResenaDTO;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
+import javax.swing.JTextPane;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
 
 /**
- * Tarjeta reutilizable para mostrar una resena en el muro de Comunidad.
+ * Tarjeta del muro de Comunidad (storyboard, pantalla 10): ficha de la pelicula
+ * arriba, poster a la izquierda y calificacion, comentario, fecha y autor.
  *
  * @author Alec Enrique Navarro Gonzalez
  */
-public final class TarjetaResena extends JPanel {
+public final class TarjetaResena extends EstiloStoryboard.Redondeado {
 
-    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    public TarjetaResena(ResenaDTO resena, Consumer<ResenaDTO> alSeleccionarPelicula) {
-        super(new BorderLayout(0, 8));
-        Tema.tarjeta(this);
-        setMaximumSize(new Dimension(Integer.MAX_VALUE, 175));
-        setAlignmentX(Component.LEFT_ALIGNMENT);
+    public TarjetaResena(ResenaDTO resena, PeliculaDTO pelicula, CoordinadorAplicacion app,
+            Consumer<ResenaDTO> alSeleccionarPelicula) {
+        super(EstiloStoryboard.PANEL_AZUL, EstiloStoryboard.BORDE, 22);
+        setLayout(new BorderLayout(14, 12));
+        setBorder(new EmptyBorder(14, 14, 14, 14));
+        setPreferredSize(new Dimension(400, 270));
 
-        // Encabezado: titulo de pelicula + estrellas a la izquierda, fecha a la derecha
-        JPanel filaSuperior = new JPanel(new BorderLayout(12, 0));
-        filaSuperior.setOpaque(false);
+        String ficha = ficha(resena, pelicula);
+        JLabel lblFicha = EstiloStoryboard.etiqueta(ficha, Font.BOLD, 15, Tema.TEXTO);
+        lblFicha.setHorizontalAlignment(SwingConstants.CENTER);
+        lblFicha.setToolTipText(ficha);
+        lblFicha.setPreferredSize(new Dimension(10, 24));
+        add(lblFicha, BorderLayout.NORTH);
 
-        int puntos = Math.max(0, Math.min(5, resena.calificacion()));
-        String estrellas = "★".repeat(puntos) + "☆".repeat(5 - puntos);
+        JPanel columnaPoster = new JPanel(new BorderLayout());
+        columnaPoster.setOpaque(false);
+        columnaPoster.add(TarjetaPelicula.miniatura(pelicula, app, 130, 195), BorderLayout.NORTH);
+        add(columnaPoster, BorderLayout.WEST);
 
-        JLabel lblPelicula = new JLabel("<html><b>" + Tema.escapar(resena.tituloPelicula())
-                + "</b> &nbsp; <font color='#e5a93c'>" + estrellas + "</font></html>");
-        lblPelicula.setForeground(Tema.TEXTO);
-        lblPelicula.setFont(new Font("Segoe UI", Font.PLAIN, 15));
+        JPanel detalle = new JPanel(new BorderLayout(0, 10));
+        detalle.setOpaque(false);
 
-        String fechaStr = resena.fecha() != null ? resena.fecha().format(FORMATO_FECHA) : "";
-        JLabel lblFecha = new JLabel(fechaStr);
-        lblFecha.setForeground(Tema.MUTED);
-        lblFecha.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        JLabel lblEstrellas = new JLabel(IconoEstrellas.calificacion(resena.calificacion(), 20));
+        lblEstrellas.setToolTipText("Calificación: " + resena.calificacion() + " de 5");
+        lblEstrellas.getAccessibleContext().setAccessibleName(lblEstrellas.getToolTipText());
+        detalle.add(lblEstrellas, BorderLayout.NORTH);
 
-        filaSuperior.add(lblPelicula, BorderLayout.WEST);
-        filaSuperior.add(lblFecha, BorderLayout.EAST);
+        // El comentario completo se ve al pasar el mouse o al abrir la pelicula
+        String comentario = resena.comentario() == null ? "" : resena.comentario();
+        String corto = comentario.length() > 170
+                ? comentario.substring(0, 167).strip() + "..." : comentario;
+        JTextPane texto = EstiloStoryboard.parrafo(corto, true, Tema.TEXTO, 13);
+        texto.setPreferredSize(new Dimension(10, 10));
+        detalle.add(texto, BorderLayout.CENTER);
 
-        // Subtitulo con el autor y cuerpo del comentario
-        JPanel centro = new JPanel();
-        centro.setOpaque(false);
-        centro.setLayout(new BoxLayout(centro, BoxLayout.Y_AXIS));
+        JPanel pie = new JPanel(new BorderLayout(8, 0));
+        pie.setOpaque(false);
+        pie.add(EstiloStoryboard.etiqueta(
+                resena.fecha() != null ? resena.fecha().format(FORMATO_FECHA) : "",
+                Font.BOLD, 13, Tema.TEXTO_SUAVE), BorderLayout.WEST);
+        JLabel autor = EstiloStoryboard.etiqueta(resena.autor(), Font.BOLD, 14, Tema.TEXTO);
+        autor.setHorizontalAlignment(SwingConstants.RIGHT);
+        pie.add(autor, BorderLayout.CENTER);
+        detalle.add(pie, BorderLayout.SOUTH);
+        add(detalle, BorderLayout.CENTER);
 
-        JLabel lblAutor = new JLabel("Publicado por " + resena.autor());
-        lblAutor.setForeground(Tema.MUTED);
-        lblAutor.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        lblAutor.setAlignmentX(Component.LEFT_ALIGNMENT);
-        centro.add(lblAutor);
-        centro.add(Box.createVerticalStrut(6));
-
-        JTextArea txtComentario = new JTextArea(resena.comentario());
-        txtComentario.setEditable(false);
-        txtComentario.setLineWrap(true);
-        txtComentario.setWrapStyleWord(true);
-        txtComentario.setOpaque(false);
-        txtComentario.setForeground(Tema.TEXTO);
-        txtComentario.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        txtComentario.setAlignmentX(Component.LEFT_ALIGNMENT);
-        centro.add(txtComentario);
-
-        add(filaSuperior, BorderLayout.NORTH);
-        add(centro, BorderLayout.CENTER);
-
-        // Accion para ir a todas las resenas de esa pelicula
         if (alSeleccionarPelicula != null && resena.idPelicula() != null) {
-            JPanel pie = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-            pie.setOpaque(false);
-
-            JButton btnVerMas = new JButton("Ver reseñas de esta película →");
-            btnVerMas.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            btnVerMas.setFocusable(false);
-            Tema.botonSecundario(btnVerMas);
-            btnVerMas.addActionListener(e -> alSeleccionarPelicula.accept(resena));
-
-            pie.add(btnVerMas);
-            add(pie, BorderLayout.SOUTH);
-
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            addMouseListener(new MouseAdapter() {
+            MouseAdapter abrir = new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
                     alSeleccionarPelicula.accept(resena);
                 }
-            });
+            };
+            // El texto y las etiquetas con ayuda reciben el mouse, por eso tambien escuchan
+            for (java.awt.Component c : new java.awt.Component[]{this, lblFicha, lblEstrellas, texto}) {
+                c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                c.addMouseListener(abrir);
+            }
+            texto.setToolTipText("Ver todas las reseñas de esta película");
         }
+    }
+
+    private static String ficha(ResenaDTO resena, PeliculaDTO pelicula) {
+        StringBuilder ficha = new StringBuilder(
+                resena.tituloPelicula() == null ? "" : resena.tituloPelicula());
+        if (pelicula != null && pelicula.fechaEstreno() != null) {
+            ficha.append(" - ").append(pelicula.fechaEstreno().getYear());
+        }
+        if (pelicula != null && pelicula.director() != null && !pelicula.director().isBlank()) {
+            ficha.append(" - ").append(pelicula.director());
+        }
+        return ficha.toString();
     }
 }
