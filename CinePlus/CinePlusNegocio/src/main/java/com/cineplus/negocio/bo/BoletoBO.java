@@ -49,10 +49,10 @@ public class BoletoBO {
     }
 
     /** Imagen PNG del QR del boleto. */
-    public byte[] generarQR(BoletoDTO boleto) throws Exception {
+    public ResultadoDTO<byte[]> generarQR(BoletoDTO boleto) throws Exception {
         if (boleto == null || boleto.codigo() == null || boleto.codigo().isBlank()) {
-            throw new Exception("No se encontró el boleto.");
+            return ResultadoDTO.error("No se encontró el boleto.");
         }
-        return generadorQR.generarPng(boleto.codigo(), TAMANO_QR);
+        return ResultadoDTO.ok(generadorQR.generarPng(boleto.codigo(), TAMANO_QR));
     }
 }

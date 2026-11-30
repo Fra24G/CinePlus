@@ -4,6 +4,7 @@ import com.cineplus.dto.BoletoDTO;
 import com.cineplus.dto.CancelacionDTO;
 import com.cineplus.dto.CompraDTO;
 import com.cineplus.dto.FiltroComprasDTO;
+import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.presentacion.formularios.DlgCancelacion;
 import com.cineplus.presentacion.formularios.FrmBoletos;
 import com.cineplus.presentacion.formularios.FrmDetalleCompra;
@@ -56,7 +57,8 @@ public final class CoordinadorBoletos {
      */
     public byte[] qr(BoletoDTO boleto) {
         try {
-            return app.fachada().generarQR(boleto);
+            ResultadoDTO<byte[]> resultado = app.fachada().generarQR(boleto);
+            return resultado.exitoso() && resultado.dato() != null ? resultado.dato() : new byte[0];
         } catch (Exception e) {
             return new byte[0];
         }

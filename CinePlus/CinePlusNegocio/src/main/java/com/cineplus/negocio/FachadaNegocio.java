@@ -210,10 +210,10 @@ public class FachadaNegocio {
         return boletoBO.listarBoletos(actual.dato().idUsuario(), pagina, tamano);
     }
 
-    public byte[] generarQR(BoletoDTO boleto) throws Exception {
+    public ResultadoDTO<byte[]> generarQR(BoletoDTO boleto) throws Exception {
         ResultadoDTO<UsuarioDTO> actual = usuario.verificarSesion();
         if (!actual.exitoso()) {
-            return new byte[0];
+            return ResultadoDTO.error(actual.mensaje());
         }
         return boletoBO.generarQR(boleto);
     }
