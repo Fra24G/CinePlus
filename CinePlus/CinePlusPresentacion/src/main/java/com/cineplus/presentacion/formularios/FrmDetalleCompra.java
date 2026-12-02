@@ -33,8 +33,7 @@ import javax.swing.JPanel;
 /**
  * Pantalla "Detalles compra" (F11): pelicula, funcion, asientos, cine y sala,
  * desglose del cobro, fecha de compra y metodo de pago. El boton Cancelar solo se
- * ve si la compra es cancelable; Facturar, Enviar al correo y ¿Necesitas ayuda?
- * son solo visuales.
+ * ve si la compra es cancelable.
  *
  * @author Mario Perez
  */
@@ -52,9 +51,6 @@ public class FrmDetalleCompra extends JFrame {
     private final JPanel pnlFuncion = new JPanel();
     private final JPanel pnlDesglose = new JPanel();
     private final JButton btnVolver = new JButton("Volver");
-    private final JButton btnFacturar = new JButton("Facturar");
-    private final JButton btnCorreo = new JButton("Enviar al correo");
-    private final JButton btnAyuda = new JButton("¿Necesitas ayuda?");
     private final JButton btnCancelar = new JButton("Cancelar compra");
 
     /** Constructor para el editor visual de NetBeans. */
@@ -91,10 +87,6 @@ public class FrmDetalleCompra extends JFrame {
         pnlCuerpo.add(columnas, BorderLayout.CENTER);
 
         Tema.botonSecundario(btnVolver);
-        for (JButton visual : new JButton[]{btnFacturar, btnCorreo, btnAyuda}) {
-            Tema.botonSecundario(visual);
-            visual.setToolTipText("Próximamente");
-        }
         Tema.botonFigma(btnCancelar, Tema.VINO_BRILLANTE, 14);
         btnCancelar.setFont(btnCancelar.getFont().deriveFont(Font.BOLD));
         btnCancelar.setVisible(false);
@@ -102,9 +94,6 @@ public class FrmDetalleCompra extends JFrame {
         JPanel izquierda = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         izquierda.setOpaque(false);
         izquierda.add(btnVolver);
-        izquierda.add(btnFacturar);
-        izquierda.add(btnCorreo);
-        izquierda.add(btnAyuda);
         JPanel derecha = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         derecha.setOpaque(false);
         derecha.add(btnCancelar);
@@ -117,9 +106,6 @@ public class FrmDetalleCompra extends JFrame {
 
     private void conectarEventos() {
         btnVolver.addActionListener(e -> coordinador.navegar(Seccion.HISTORIAL));
-        for (JButton visual : new JButton[]{btnFacturar, btnCorreo, btnAyuda}) {
-            visual.addActionListener(e -> lblEstado.setText(visual.getText() + ": próximamente."));
-        }
         btnCancelar.addActionListener(e -> coordinador.boletos().pedirCancelacion(this, compra));
     }
 
