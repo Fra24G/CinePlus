@@ -14,6 +14,7 @@ import com.cineplus.entidades.enums.TipoFuncion;
 import com.cineplus.presentacion.CoordinadorAplicacion;
 import com.cineplus.presentacion.EstiloStoryboard;
 import com.cineplus.presentacion.PanelNavegacionAdmin;
+import com.cineplus.presentacion.SelectorFecha;
 import com.cineplus.presentacion.Tema;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -184,10 +185,16 @@ public class FrmFuncion extends JFrame {
         acciones.add(btnGuardar);
         acciones.add(btnEliminar);
 
+        txtFecha.setCaretColor(Tema.TEXTO);
+        txtFecha.setColumns(10);
+        JPanel capsulaFecha = EstiloStoryboard.capsula(txtFecha, EstiloStoryboard.CAMPO_VINO);
+        capsulaFecha.add(SelectorFecha.botonCapsula(txtFecha, false), BorderLayout.EAST);
+        capsulaFecha.setPreferredSize(new Dimension(200, 32));
+
         JPanel rejilla = new JPanel(new GridLayout(3, 3, 36, 6));
         rejilla.setOpaque(false);
         rejilla.add(campo("PELÍCULA", txtPelicula));
-        rejilla.add(campo("DÍA (dd/mm/aaaa)", txtFecha));
+        rejilla.add(campo("DÍA (dd/mm/aaaa)", capsulaFecha));
         rejilla.add(campo("TIPO", cmbTipo));
         rejilla.add(campo("SALA", cmbSala));
         rejilla.add(campo("HORA (HH:mm)", txtHora));

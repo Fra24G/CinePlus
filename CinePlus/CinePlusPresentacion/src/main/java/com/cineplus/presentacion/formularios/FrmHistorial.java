@@ -9,6 +9,7 @@ import com.cineplus.presentacion.ModeloTablaCompras;
 import com.cineplus.presentacion.PanelEncabezado;
 import com.cineplus.presentacion.PanelNavegacion;
 import com.cineplus.presentacion.Seccion;
+import com.cineplus.presentacion.SelectorFecha;
 import com.cineplus.presentacion.Tema;
 
 import java.awt.BorderLayout;
@@ -61,8 +62,8 @@ public class FrmHistorial extends JFrame {
     private CoordinadorAplicacion coordinador;
     private final ModeloTablaCompras modelo = new ModeloTablaCompras();
     private final JTable tblCompras = new JTable(modelo);
-    private final JTextField txtDesde = new JTextField(9);
-    private final JTextField txtHasta = new JTextField(9);
+    private final JTextField txtDesde = new JTextField(11);
+    private final JTextField txtHasta = new JTextField(11);
     private final JComboBox<String> cboEstado = new JComboBox<>(ESTADOS);
     private final JButton btnFiltrar = new JButton("Filtrar");
     private final JButton btnLimpiar = new JButton("Limpiar");
@@ -97,6 +98,8 @@ public class FrmHistorial extends JFrame {
         pnlFiltros.setOpaque(false);
         Tema.campoFigma(txtDesde, "dd/mm/aaaa", 12, 38);
         Tema.campoFigma(txtHasta, "dd/mm/aaaa", 12, 38);
+        SelectorFecha.instalar(txtDesde, true);
+        SelectorFecha.instalar(txtHasta, true);
         cboEstado.setPreferredSize(new java.awt.Dimension(140, 38));
         Tema.botonPrimario(btnFiltrar);
         Tema.botonSecundario(btnLimpiar);

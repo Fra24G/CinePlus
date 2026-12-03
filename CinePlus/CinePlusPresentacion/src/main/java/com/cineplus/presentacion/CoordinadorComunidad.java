@@ -8,9 +8,10 @@ import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.presentacion.formularios.FrmComunidad;
 import com.cineplus.presentacion.formularios.FrmPublicarResena;
 import com.cineplus.presentacion.formularios.FrmResenasPelicula;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Coordinador del modulo de Comunidad y resenas.
@@ -41,17 +42,14 @@ public final class CoordinadorComunidad {
                 () -> {
                     PaginaDTO<ResenaDTO> resenas =
                             app.fachada().listarResenasRecientes(pagina, TAMANO_COMUNIDAD);
-                    // Datos completos de cada pelicula (poster, sinopsis...) para las tarjetas
-                    Map<Integer, PeliculaDTO> peliculas = new HashMap<>();
+                    // Datos completos de todas las peliculas en una sola consulta (un solo UnitOfWork)
+                    Set<Integer> ids = new HashSet<>();
                     for (ResenaDTO resena : resenas.elementos()) {
-                        if (!peliculas.containsKey(resena.idPelicula())) {
-                            ResultadoDTO<PeliculaDTO> resPelicula =
-                                    app.fachada().obtenerPelicula(resena.idPelicula());
-                            if (resPelicula.exitoso()) {
-                                peliculas.put(resena.idPelicula(), resPelicula.dato());
-                            }
+                        if (resena.idPelicula() != null) {
+                            ids.add(resena.idPelicula());
                         }
                     }
+                    Map<Integer, PeliculaDTO> peliculas = app.fachada().obtenerPeliculas(ids);
                     return new Muro(resenas, peliculas);
                 },
                 muro -> {

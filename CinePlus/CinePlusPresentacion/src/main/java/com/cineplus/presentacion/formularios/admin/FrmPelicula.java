@@ -10,6 +10,7 @@ import com.cineplus.entidades.enums.Clasificacion;
 import com.cineplus.presentacion.CoordinadorAplicacion;
 import com.cineplus.presentacion.EstiloStoryboard;
 import com.cineplus.presentacion.PanelNavegacionAdmin;
+import com.cineplus.presentacion.SelectorFecha;
 import com.cineplus.presentacion.TarjetaPelicula;
 import com.cineplus.presentacion.Tema;
 import java.awt.BorderLayout;
@@ -186,7 +187,8 @@ public class FrmPelicula extends JFrame {
         poner(formulario, gbc, 0, 0, 1, "TÍTULO", capsula(txtTitulo, null));
         poner(formulario, gbc, 1, 0, 1, "DURACIÓN (en minutos)", capsula(txtDuracion, null));
         poner(formulario, gbc, 0, 2, 1, "DIRECTOR(es)", capsula(txtDirector, null));
-        poner(formulario, gbc, 1, 2, 1, "ESTRENO (dd/mm/aaaa)", capsula(txtFechaEstreno, null));
+        poner(formulario, gbc, 1, 2, 1, "ESTRENO (dd/mm/aaaa)",
+                capsula(txtFechaEstreno, SelectorFecha.botonCapsula(txtFechaEstreno, true)));
         poner(formulario, gbc, 0, 4, 1, "GÉNERO", capsula(txtGenero, null));
         poner(formulario, gbc, 1, 4, 1, "CLASIFICACIÓN",
                 EstiloStoryboard.capsula(cmbClasificacion, EstiloStoryboard.CAMPO_VINO));
@@ -201,8 +203,10 @@ public class FrmPelicula extends JFrame {
         gbc.weighty = 0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        poner(formulario, gbc, 0, 8, 1, "INICIO EN CARTELERA", capsula(txtInicioCartelera, null));
-        poner(formulario, gbc, 1, 8, 1, "FIN EN CARTELERA", capsula(txtFinCartelera, null));
+        poner(formulario, gbc, 0, 8, 1, "INICIO EN CARTELERA",
+                capsula(txtInicioCartelera, SelectorFecha.botonCapsula(txtInicioCartelera, true)));
+        poner(formulario, gbc, 1, 8, 1, "FIN EN CARTELERA",
+                capsula(txtFinCartelera, SelectorFecha.botonCapsula(txtFinCartelera, true)));
 
         btnSubirPoster.setIcon(Tema.iconoLapiz(15, Tema.TEXTO));
         btnSubirPoster.setToolTipText("Elegir imagen del póster");

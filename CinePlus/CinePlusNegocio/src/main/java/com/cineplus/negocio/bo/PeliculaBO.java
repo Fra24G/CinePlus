@@ -10,7 +10,10 @@ import com.cineplus.persistencia.uow.UnitOfWork;
 import com.cineplus.servicio.IServicioPeliculas;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Objects;
 
@@ -69,6 +72,21 @@ public class PeliculaBO {
             }
 
             return ResultadoDTO.ok(aDTO(pelicula.get()));
+        }
+    }
+
+    /** Busca varias peliculas por sus ids en un solo UnitOfWork */
+    public Map<Integer, PeliculaDTO> obtenerVarias(Collection<Integer> ids) throws Exception {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        try (UnitOfWork uow = new UnitOfWork()) {
+            List<Pelicula> encontradas = uow.peliculaDAO().buscarPorIds(ids);
+            Map<Integer, PeliculaDTO> resultado = new HashMap<>();
+            for (Pelicula pelicula : encontradas) {
+                resultado.put(pelicula.getIdPelicula(), aDTO(pelicula));
+            }
+            return resultado;
         }
     }
 
@@ -230,15 +248,7 @@ public class PeliculaBO {
             return guardar(actualizada);
         }
 
-        if (servicio == null) {
-            throw new Exception("El servicio de películas no está disponible.");
-        }
-
-        PeliculaExternaDTO detalle = servicio.obtenerDetalle(idExterno);
-
-        if (detalle == null) {
-            throw new Exception("No se pudo obtener la información de TMDB.");
-        }
+        PeliculaExternaDTO detalle = obtenerDetalleExterno(idExterno);
 
         String idGuardado = detalle.idExterno();
 
@@ -264,6 +274,74 @@ public class PeliculaBO {
                 null);
 
         return guardar(nueva);
+    }
+
+    /**
+     * Consulta los datos de la pelicula en el servicio externo (TMDB) sin abrir
+     * conexion a la BD, para llamarlo antes de iniciar el UnitOfWork.
+     */
+    PeliculaExternaDTO obtenerDetalleExterno(String idExterno) throws Exception {
+        if (servicio == null) {
+            throw new Exception("El servicio de películas no está disponible.");
+        }
+        PeliculaExternaDTO detalle = servicio.obtenerDetalle(idExterno);
+        if (detalle == null) {
+            throw new Exception("No se pudo obtener la información de TMDB.");
+        }
+        return detalle;
+    }
+
+    /**
+     * Crea la entidad Pelicula a partir de TMDB dentro de un UnitOfWork ya abierto,
+     * para que operaciones compuestas (como publicar una resena) usen una sola transaccion.
+     */
+    ResultadoDTO<Pelicula> insertarDesdeExterno(
+            UnitOfWork uow, String idExterno, PeliculaExternaDTO detalle, boolean enCartelera)
+            throws Exception {
+
+        String idGuardado = detalle.idExterno();
+        if (idGuardado == null || idGuardado.trim().isEmpty()) {
+            idGuardado = idExterno;
+        } else {
+            idGuardado = idGuardado.trim();
+        }
+
+        LocalDate inicio = enCartelera ? LocalDate.now() : null;
+        PeliculaDTO datos = new PeliculaDTO(
+                null,
+                idGuardado,
+                detalle.titulo(),
+                detalle.director(),
+                detalle.genero(),
+                detalle.duracionMinutos(),
+                detalle.fechaEstreno(),
+                detalle.clasificacion(),
+                detalle.sinopsis(),
+                detalle.imagen(),
+                enCartelera,
+                inicio,
+                null);
+
+        List<String> errores = ValidacionesCatalogo.pelicula(datos);
+        if (!errores.isEmpty()) {
+            return ResultadoDTO.errores(errores);
+        }
+
+        Pelicula pelicula = new Pelicula();
+        pelicula.setIdExterno(idGuardado);
+        pelicula.setTitulo(datos.titulo().trim());
+        pelicula.setDirector(datos.director());
+        pelicula.setGenero(datos.genero());
+        pelicula.setDuracionMinutos(datos.duracionMinutos());
+        pelicula.setFechaEstreno(datos.fechaEstreno());
+        pelicula.setClasificacion(Clasificacion.porEtiqueta(datos.clasificacion()));
+        pelicula.setSinopsis(datos.sinopsis());
+        pelicula.setImagen(datos.imagen());
+        pelicula.setDisponible(datos.disponible());
+        pelicula.setInicioCartelera(datos.inicioCartelera());
+        pelicula.setFinCartelera(datos.finCartelera());
+
+        return ResultadoDTO.ok(uow.peliculaDAO().insertar(pelicula));
     }
 
     /** Activa o desactiva una pelicula en cartelera */

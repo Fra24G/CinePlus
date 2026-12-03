@@ -3,6 +3,7 @@ package com.cineplus.presentacion.formularios;
 import com.cineplus.dto.RegistroUsuarioDTO;
 import com.cineplus.presentacion.CoordinadorAplicacion;
 import com.cineplus.presentacion.PanelPosters;
+import com.cineplus.presentacion.SelectorFecha;
 import com.cineplus.presentacion.Tema;
 
 import java.awt.BorderLayout;
@@ -66,9 +67,10 @@ public class FrmRegistro extends JFrame {
         Tema.campoFigma(txtContrasena, "CONTRASEÑA", 14, 52);
         txtContrasena.setEchoChar('●');
         Tema.campoFigma(txtFecha, "FECHA DE NACIMIENTO", 14, 52);
-        txtFecha.setPreferredSize(new Dimension(215, 52));
-        txtFecha.setMinimumSize(new Dimension(215, 52));
-        txtFecha.setToolTipText("Formato dd/mm/aaaa");
+        txtFecha.setPreferredSize(new Dimension(255, 52));
+        txtFecha.setMinimumSize(new Dimension(255, 52));
+        txtFecha.setToolTipText("Haz clic para elegir la fecha (dd/mm/aaaa)");
+        SelectorFecha.instalarNacimiento(txtFecha);
 
         txtNombre.getAccessibleContext().setAccessibleName("Nombres");
         txtCorreo.getAccessibleContext().setAccessibleName("Correo");

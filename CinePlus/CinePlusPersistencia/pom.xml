@@ -27,6 +27,13 @@
             <version>6.4.4.Final</version>
         </dependency>
 
+        <!-- Pool de conexiones HikariCP: mantiene conexiones abiertas y las reutiliza -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-hikaricp</artifactId>
+            <version>6.4.4.Final</version>
+        </dependency>
+
         <dependency>
             <groupId>org.mariadb.jdbc</groupId>
             <artifactId>mariadb-java-client</artifactId>

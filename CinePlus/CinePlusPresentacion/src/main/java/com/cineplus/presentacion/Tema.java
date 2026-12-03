@@ -141,6 +141,7 @@ public final class Tema {
             p.setBackground(FONDO);
         }
         f.setLocationRelativeTo(null);
+        f.setExtendedState(f.getExtendedState() | JFrame.MAXIMIZED_BOTH);
     }
 
     // ---------- Fuentes ----------
@@ -393,6 +394,31 @@ public final class Tema {
                 g.draw(new Ellipse2D.Float(s * 0.14f, s * 0.14f, s * 0.50f, s * 0.50f));
                 g.drawLine(Math.round(s * 0.58f), Math.round(s * 0.58f),
                         Math.round(s * 0.86f), Math.round(s * 0.86f));
+            }
+        };
+    }
+
+    /** Calendario para los campos de fecha. */
+    public static Icon iconoCalendario(int tamano, Color color) {
+        return new IconoDibujado(tamano, color) {
+            @Override
+            void dibujar(Graphics2D g, float s) {
+                float trazo = Math.max(1.5f, s * 0.10f);
+                g.setStroke(new BasicStroke(trazo, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new RoundRectangle2D.Float(
+                        s * 0.12f, s * 0.20f, s * 0.76f, s * 0.68f, s * 0.18f, s * 0.18f));
+                g.drawLine(Math.round(s * 0.14f), Math.round(s * 0.40f),
+                        Math.round(s * 0.86f), Math.round(s * 0.40f));
+                g.drawLine(Math.round(s * 0.33f), Math.round(s * 0.10f),
+                        Math.round(s * 0.33f), Math.round(s * 0.27f));
+                g.drawLine(Math.round(s * 0.67f), Math.round(s * 0.10f),
+                        Math.round(s * 0.67f), Math.round(s * 0.27f));
+                float r = Math.max(1.6f, s * 0.085f);
+                for (float cx : new float[]{0.30f, 0.50f, 0.70f}) {
+                    for (float cy : new float[]{0.54f, 0.71f}) {
+                        g.fill(new Ellipse2D.Float(s * cx - r / 2f, s * cy - r / 2f, r, r));
+                    }
+                }
             }
         };
     }

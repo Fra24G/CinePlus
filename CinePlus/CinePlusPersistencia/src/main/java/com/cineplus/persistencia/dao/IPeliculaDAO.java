@@ -2,6 +2,7 @@ package com.cineplus.persistencia.dao;
 
 import com.cineplus.entidades.Pelicula;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +21,9 @@ public interface IPeliculaDAO {
 
     /** Busca una pelicula por su id. */
     Optional<Pelicula> buscarPorId(Integer idPelicula) throws Exception;
+
+    /** Busca varias peliculas por sus ids en una sola consulta. */
+    List<Pelicula> buscarPorIds(Collection<Integer> ids) throws Exception;
 
     /** Busca por el id de TMDB, para no importar la misma pelicula dos veces. */
     Optional<Pelicula> buscarPorIdExterno(String idExterno) throws Exception;

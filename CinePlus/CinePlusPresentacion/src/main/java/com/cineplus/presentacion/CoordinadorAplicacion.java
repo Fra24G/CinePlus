@@ -6,7 +6,7 @@ import com.cineplus.dto.PeliculaDTO;
 import com.cineplus.dto.RegistroUsuarioDTO;
 import com.cineplus.dto.SesionDTO;
 import com.cineplus.negocio.FachadaNegocio;
-import com.cineplus.presentacion.formularios.FrmConfirmacion;
+import com.cineplus.presentacion.formularios.DlgConfirmacion;
 import com.cineplus.presentacion.formularios.FrmInicio;
 import com.cineplus.presentacion.formularios.FrmLogin;
 import com.cineplus.presentacion.formularios.FrmPrincipal;
@@ -86,8 +86,12 @@ public final class CoordinadorAplicacion {
         // Ventana temporal: mantiene viva la aplicación mientras cargan los datos
         JFrame cargando = new JFrame("CinePlus");
         cargando.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        cargando.add(new JLabel("Cargando CinePlus...", SwingConstants.CENTER));
-        cargando.setSize(360, 160);
+        cargando.getContentPane().setBackground(Tema.FONDO);
+        JLabel lblCargando = new JLabel("Cargando CinePlus...", SwingConstants.CENTER);
+        lblCargando.setFont(Tema.fuente( java.awt.Font.BOLD, 24));
+        lblCargando.setForeground(Tema.TEXTO);
+        cargando.add(lblCargando);
+        cargando.setSize(1100, 720);
         cargando.setLocationRelativeTo(null);
         cambiar(cargando);
 
@@ -204,11 +208,11 @@ public final class CoordinadorAplicacion {
     }
 
     /**
-     * Pantalla generica de exito con cuenta regresiva; al terminar ejecuta
-     * alTerminar.
+     * Ventana emergente de exito con cuenta regresiva y boton Aceptar; al
+     * cerrarse ejecuta alTerminar.
      */
     public void confirmar(String mensaje, Runnable alTerminar) {
-        cambiar(new FrmConfirmacion(this, mensaje, alTerminar));
+        DlgConfirmacion.mostrar(ventana, mensaje, alTerminar);
     }
 
     public SesionDTO sesion() {
@@ -261,11 +265,13 @@ public final class CoordinadorAplicacion {
     }
 
     /**
-     * Muestra la ventana nueva y cierra la anterior.
+     * Muestra la ventana nueva en pantalla completa y cierra la anterior.
      */
     void cambiar(JFrame nueva) {
         JFrame anterior = ventana;
         ventana = nueva;
+        nueva.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        nueva.setExtendedState(nueva.getExtendedState() | JFrame.MAXIMIZED_BOTH);
         nueva.setVisible(true);
         if (anterior != null && anterior != nueva) {
             anterior.dispose();

@@ -7,8 +7,11 @@ import jakarta.persistence.PersistenceException;
 
 /**
  * PATRON SINGLETON.
- * Existe una sola EntityManagerFactory la parte pesada de JPA para toda la aplicacion.
- * Se crea la primera vez que alguien la pide y despues siempre se reutiliza.
+ * Existe una sola EntityManagerFactory (la parte pesada de JPA, que ademas
+ * administra el pool de conexiones HikariCP) para toda la aplicacion.
+ * Las conexiones fisicas del pool se abren la primera vez que se usa la BD
+ * (en CargaInicial al arrancar), se reutilizan en cada UnitOfWork y se cierran
+ * una sola vez con cerrar() al terminar la aplicacion.
  *
  * @author luisf
  */

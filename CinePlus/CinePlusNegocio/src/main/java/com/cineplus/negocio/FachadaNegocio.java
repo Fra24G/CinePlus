@@ -46,9 +46,12 @@ import com.cineplus.negocio.control.ControlCompra;
 import com.cineplus.negocio.control.ControlMembresia;
 import com.cineplus.negocio.control.ControlRegistro;
 import com.cineplus.negocio.control.ControlUsuario;
+import com.cineplus.persistencia.conexion.ConexionBD;
 import com.cineplus.servicio.IServicioPeliculas;
 import com.cineplus.servicio.ServicioPeliculasTmdb;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -114,6 +117,15 @@ public class FachadaNegocio {
         cargaInicial.ejecutar();
     }
 
+    /**
+     * Libera la conexion con la base de datos (cierra el pool de conexiones).
+     * Se llama una sola vez, al terminar la aplicacion. Presentacion la usa para
+     * no depender de clases de Persistencia.
+     */
+    public void cerrar() {
+        ConexionBD.getInstancia().cerrar();
+    }
+
     // ---------- Cuenta y sesion ----------
 
     /** Crea la cuenta y deja la sesion abierta. */
@@ -167,6 +179,11 @@ public class FachadaNegocio {
     /** Datos completos de una pelicula del catalogo local. */
     public ResultadoDTO<PeliculaDTO> obtenerPelicula(Integer idPelicula) throws Exception {
         return peliculaBO.obtener(idPelicula);
+    }
+
+    /** Datos completos de varias peliculas en una sola consulta (evita abrir un UnitOfWork por pelicula). */
+    public Map<Integer, PeliculaDTO> obtenerPeliculas(Collection<Integer> ids) throws Exception {
+        return peliculaBO.obtenerVarias(ids);
     }
 
     /** Busqueda en TMDB (para "Anadir a cartelera"). */

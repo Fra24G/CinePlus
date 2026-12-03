@@ -3,6 +3,7 @@ package com.cineplus.negocio.bo;
 import com.cineplus.dto.NuevaResenaDTO;
 import com.cineplus.dto.PaginaDTO;
 import com.cineplus.dto.PeliculaDTO;
+import com.cineplus.dto.PeliculaExternaDTO;
 import com.cineplus.dto.ResenaDTO;
 import com.cineplus.dto.ResultadoDTO;
 import com.cineplus.entidades.Pelicula;
@@ -67,13 +68,20 @@ public class ResenaBO {
             return ResultadoDTO.errores(errores);
         }
 
+        // Si viene de TMDB y aun no esta en el catalogo local, se consulta el servicio
+        // externo ANTES de abrir el UnitOfWork para no retener una conexion durante
+        // una llamada HTTP, y despues se guarda junto con la resena en la misma transaccion.
         Integer idPelicula = datos.idPelicula();
+        String idExterno = datos.idExterno() != null ? datos.idExterno().trim() : null;
+        PeliculaExternaDTO detalleExterno = null;
+
         if (idPelicula == null) {
-            ResultadoDTO<PeliculaDTO> importada = peliculaBO.importar(datos.idExterno().trim(), false);
-            if (!importada.exitoso()) {
-                return ResultadoDTO.error(importada.mensaje());
+            Optional<PeliculaDTO> existente = peliculaBO.buscarPorIdExterno(idExterno);
+            if (existente.isPresent()) {
+                idPelicula = existente.get().idPelicula();
+            } else {
+                detalleExterno = peliculaBO.obtenerDetalleExterno(idExterno);
             }
-            idPelicula = importada.dato().idPelicula();
         }
 
         try (UnitOfWork uow = new UnitOfWork()) {
@@ -83,18 +91,35 @@ public class ResenaBO {
             if (optUsuario.isEmpty()) {
                 return ResultadoDTO.error("No se encontró el usuario.");
             }
-            Optional<Pelicula> optPelicula = uow.peliculaDAO().buscarPorId(idPelicula);
-            if (optPelicula.isEmpty()) {
-                return ResultadoDTO.error("No se encontró la película.");
+
+            Pelicula pelicula;
+            if (idPelicula != null) {
+                Optional<Pelicula> optPelicula = uow.peliculaDAO().buscarPorId(idPelicula);
+                if (optPelicula.isEmpty()) {
+                    return ResultadoDTO.error("No se encontró la película.");
+                }
+                pelicula = optPelicula.get();
+            } else {
+                Optional<Pelicula> yaImportada = uow.peliculaDAO().buscarPorIdExterno(idExterno);
+                if (yaImportada.isPresent()) {
+                    pelicula = yaImportada.get();
+                } else {
+                    ResultadoDTO<Pelicula> importada =
+                            peliculaBO.insertarDesdeExterno(uow, idExterno, detalleExterno, false);
+                    if (!importada.exitoso()) {
+                        return ResultadoDTO.error(importada.mensaje());
+                    }
+                    pelicula = importada.dato();
+                }
             }
 
-            if (uow.resenaDAO().existeDeUsuario(idUsuario, idPelicula)) {
+            if (uow.resenaDAO().existeDeUsuario(idUsuario, pelicula.getIdPelicula())) {
                 return ResultadoDTO.error("Ya publicaste una reseña de esta película.");
             }
 
             Resena nueva = new Resena();
             nueva.setUsuario(optUsuario.get());
-            nueva.setPelicula(optPelicula.get());
+            nueva.setPelicula(pelicula);
             nueva.setCalificacion(datos.calificacion());
             nueva.setComentario(datos.comentario().trim());
             nueva.setFecha(LocalDateTime.now());

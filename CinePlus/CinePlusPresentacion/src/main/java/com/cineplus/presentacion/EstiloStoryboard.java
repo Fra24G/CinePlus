@@ -55,6 +55,7 @@ public final class EstiloStoryboard {
         contenido.setBorder(new EmptyBorder(16, 26, 10, 26));
         ventana.setSize(1100, 720);
         ventana.setLocationRelativeTo(null);
+        ventana.setExtendedState(ventana.getExtendedState() | JFrame.MAXIMIZED_BOTH);
     }
 
     /** Encabezado comun del cliente con el logo "CinePLUS+" del storyboard. */

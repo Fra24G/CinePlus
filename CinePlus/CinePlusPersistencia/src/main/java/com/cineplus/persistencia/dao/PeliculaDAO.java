@@ -4,6 +4,7 @@ package com.cineplus.persistencia.dao;
 import com.cineplus.entidades.Pelicula;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,6 +49,22 @@ public class PeliculaDAO implements IPeliculaDAO {
     public Optional<Pelicula> buscarPorId(Integer idPelicula) throws Exception {
         try {
             return Optional.ofNullable(em.find(Pelicula.class, idPelicula));
+        } catch (RuntimeException e) {
+            throw new Exception(MENSAJE_ERROR, e);
+        }
+    }
+
+    @Override
+    public List<Pelicula> buscarPorIds(Collection<Integer> ids) throws Exception {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        try {
+            return em.createQuery(
+                    "SELECT p FROM Pelicula p WHERE p.idPelicula IN :ids",
+                    Pelicula.class)
+                    .setParameter("ids", ids)
+                    .getResultList();
         } catch (RuntimeException e) {
             throw new Exception(MENSAJE_ERROR, e);
         }

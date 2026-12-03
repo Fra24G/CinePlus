@@ -30,13 +30,20 @@ import jakarta.persistence.EntityManager;
  * ninguna (rollback). Ejemplo: al pagar, guardar la compra, sus boletos y
  * actualizar los puntos del usuario tienen que ocurrir completos o no ocurrir.
  *
+ * Manejo de la conexion:
+ * - El constructor abre la transaccion. Con eso Hibernate toma UNA conexion del
+ *   pool (ConexionBD) y la usa en todas las consultas de este UnitOfWork.
+ *   Sin transaccion (modo autocommit) la pediria y devolveria en cada sentencia.
+ * - close() hace rollback si no hubo commit y cierra el EntityManager: la
+ *   conexion vuelve al pool, no se cierra fisicamente.
+ *
  * Uso tipico en un BO de Negocio:
  * try (UnitOfWork uow = new UnitOfWork()) {
- *     uow.iniciar();
+ *     uow.iniciar();       // opcional: la transaccion ya esta abierta
  *     ... usar los DAOs de uow ...
  *     uow.commit();
  * } // close() hace rollback si no se llego al commit y cierra el EntityManager
- * Para solo consultar no hace falta llamar a iniciar().
+ * Para solo consultar basta con abrirlo, usar los DAOs y dejar que el try lo cierre.
  *
  * @author luisf
  */
@@ -56,15 +63,29 @@ public class UnitOfWork implements AutoCloseable {
     private IMembresiaDAO membresiaDAO;
     private IResenaDAO resenaDAO;
 
-    /** Abre un EntityManager nuevo. */
+    /**
+     * Abre un EntityManager nuevo y su transaccion. Desde aqui todo el
+     * UnitOfWork usa una sola conexion del pool hasta el commit, rollback o close.
+     */
     public UnitOfWork() throws Exception {
         this.em = ConexionBD.getInstancia().crearEntityManager();
+        try {
+            iniciar();
+        } catch (Exception e) {
+            em.close();
+            throw e;
+        }
     }
 
-    /** Inicia la transaccion: desde aqui nada se guarda hasta hacer commit. */
+    /**
+     * Asegura que haya una transaccion activa. El constructor ya la abre, asi
+     * que normalmente no hace nada; si ya se hizo commit o rollback, abre una nueva.
+     */
     public void iniciar() throws Exception {
         try {
-            em.getTransaction().begin();
+            if (!em.getTransaction().isActive()) {
+                em.getTransaction().begin();
+            }
         } catch (RuntimeException e) {
             throw new Exception("No se pudo iniciar la transacción.", e);
         }
